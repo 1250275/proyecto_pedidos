@@ -90,13 +90,13 @@ Todas las rutas (excepto `login` y `logout`) requieren sesión. **Consultar** (`
 | `/api/drawers` | Administrador | Administrador |
 | `/api/employees` | Administrador | Administrador |
 | `/api/customers` | Administrador, Cajero | Administrador |
-| `/api/products` | Administrador, Bodeguero | Administrador |
-| `/api/suppliers` | Administrador, Bodeguero | Administrador |
-| `/api/orders` | Administrador, Cajero | Administrador |
-| `/api/receipts` | Administrador, Cajero | Administrador |
+| `/api/products` | Administrador | Administrador |
+| `/api/suppliers` | Administrador | Administrador |
+| `/api/orders` | Administrador, Cajero (solo actualizar; los pedidos se crean con `checkout`) | Administrador |
+| `/api/receipts` | Administrador, Cajero (solo actualizar; los comprobantes se crean con `checkout`) | Administrador |
 | `/api/complaints` | Administrador, Cajero | Administrador |
 | `/api/order-details` | Administrador, Cajero | Administrador |
-| `/api/product-suppliers` | Administrador, Bodeguero | Administrador |
+| `/api/product-suppliers` | Administrador | Administrador |
 | `/api/users` | Administrador (también para consultar) | Administrador |
 | `/api/roles` | — (solo consulta, Administrador) | — |
 
@@ -112,7 +112,7 @@ En cada petición protegida el backend verifica el token **y** consulta el usuar
 
 **Atributos de la cookie:** `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` solo cuando `NODE_ENV=production`.
 
-**Bloqueo:** después de **5** contraseñas incorrectas seguidas el usuario pasa a `estado = bloqueado`. Solo el Administrador lo desbloquea (ver [actualizar usuario](#post-apiusersid)).
+**Bloqueo temporal:** después de **5** contraseñas incorrectas seguidas el usuario no puede iniciar sesión durante **15 minutos** (`usuarios.bloqueado_hasta`). Al vencer el plazo se desbloquea solo y los intentos vuelven a empezar. El Administrador puede desbloquearlo antes con [`POST /api/users/{id}/unlock`](#post-apiusersidunlock). El bloqueo temporal no cierra las sesiones que ya estaban abiertas. `estado = bloqueado` queda solo para un bloqueo manual del Administrador.
 
 **Usuarios de prueba** (`Ingresar_Datos.sql`):
 
@@ -175,13 +175,25 @@ Inicia sesión y guarda el JWT en la cookie `token`. Reinicia los intentos falli
 }
 ```
 
-**Respuesta `403`** — también `Usuario inactivo. Contacte al administrador.`
+Cuando a un usuario existente le quedan 2 intentos o menos, el mensaje lo avisa e incluye `intentos_restantes`:
 
 ```json
 {
-  "message": "Usuario bloqueado por intentos fallidos. Contacte al administrador."
+  "message": "Usuario o contraseña incorrectos. Le queda 1 intento antes del bloqueo temporal de 15 minutos.",
+  "intentos_restantes": 1
 }
 ```
+
+**Respuesta `403`** — bloqueo temporal por intentos fallidos (incluye los minutos que faltan)
+
+```json
+{
+  "message": "Demasiados intentos fallidos. Intente de nuevo en 15 minutos o pida al administrador que lo desbloquee.",
+  "minutos_restantes": 15
+}
+```
+
+También responde `403` con `Usuario inactivo. Contacte al administrador.` o `Usuario bloqueado. Contacte al administrador.` (bloqueo manual).
 
 > **Nota:** `-c cookies.txt` guarda la cookie para usarla en los demás ejemplos con `-b cookies.txt`.
 
@@ -226,9 +238,12 @@ Devuelve el usuario que inició sesión. El frontend lo usa al recargar la pági
   "ultimo_acceso": "2026-11-18 18:52:17",
   "id_empleado": 1,
   "nombre": "Carlos",
-  "apellidos": "Mejía Rivera"
+  "apellidos": "Mejía Rivera",
+  "id_caja": null
 }
 ```
+
+`id_caja` es la caja asignada al empleado del usuario (`null` si no tiene).
 
 **Respuesta `401`** — sin cookie; también `Sesión inválida o expirada` o `Usuario no autorizado`
 
@@ -292,7 +307,7 @@ curl -b cookies.txt -X POST http://localhost:3000/api/auth/change-password \
 
 ## Cajas
 
-Cajas registradoras de la tienda.
+Cajas registradoras de la tienda. Cada caja se asigna a un empleado (uno por caja y una caja por empleado): el Cajero solo puede vender en la suya.
 
 **Tabla:** `caja` · **Ruta base:** `/api/drawers`
 
@@ -302,6 +317,8 @@ Cajas registradoras de la tienda.
 |---|---|:---:|---|
 | `id_caja` | integer | No | Autoincremental. No se envía al insertar. |
 | `monto_dinero` | decimal(12,2) | No | Por defecto 0.00. Debe ser >= 0. |
+| `id_empleado` | integer | No | FK → `empleado.id_empleado`. Único: un empleado solo puede tener una caja. `null` = sin asignar. Si se elimina el empleado, la caja queda sin asignar. |
+| `nombre_empleado` | string | — | Solo lectura: nombre y apellidos del empleado asignado. |
 
 ### `GET` /api/drawers
 
@@ -315,7 +332,9 @@ Lista todos los registros de `caja`.
 [
   {
     "id_caja": 1,
-    "monto_dinero": "2648.00"
+    "monto_dinero": "2648.00",
+    "id_empleado": 2,
+    "nombre_empleado": "Ana López Zelaya"
   }
 ]
 ```
@@ -967,7 +986,7 @@ curl -b cookies.txt http://localhost:3000/api/products/1
 
 Inserta un registro nuevo.
 
-**Acceso:** Administrador, Bodeguero
+**Acceso:** Administrador
 
 **Cuerpo de la petición**
 
@@ -1007,7 +1026,7 @@ curl -b cookies.txt -X POST http://localhost:3000/api/products \
 
 Actualiza un registro. Solo se modifican los campos enviados.
 
-**Acceso:** Administrador, Bodeguero
+**Acceso:** Administrador
 
 **Parámetros de ruta**
 
@@ -1164,7 +1183,7 @@ curl -b cookies.txt http://localhost:3000/api/suppliers/1
 
 Inserta un registro nuevo.
 
-**Acceso:** Administrador, Bodeguero
+**Acceso:** Administrador
 
 **Cuerpo de la petición**
 
@@ -1200,7 +1219,7 @@ curl -b cookies.txt -X POST http://localhost:3000/api/suppliers \
 
 Actualiza un registro. Solo se modifican los campos enviados.
 
-**Acceso:** Administrador, Bodeguero
+**Acceso:** Administrador
 
 **Parámetros de ruta**
 
@@ -1280,6 +1299,8 @@ curl -b cookies.txt -X DELETE http://localhost:3000/api/suppliers/1
 
 Encabezado de los pedidos (ventas). El detalle de productos está en `order-details`.
 
+Los pedidos solo se crean desde una venta con [`POST /api/orders/checkout`](#post-apiorderscheckout), que registra el pedido, su detalle y su comprobante en una sola transacción. No hay ruta para insertar un pedido suelto.
+
 **Tabla:** `pedido` · **Ruta base:** `/api/orders`
 
 El `total` del pedido y el dinero de su caja los mantiene el servidor: cada vez que cambia el total (al agregar, cambiar o quitar productos del detalle, o al eliminar el pedido) la diferencia se suma o se resta de `caja.monto_dinero`. Si la caja no tiene dinero suficiente para una resta, la operación se cancela con `400`.
@@ -1355,41 +1376,6 @@ Obtiene un registro por su llave.
 
 ```bash
 curl -b cookies.txt http://localhost:3000/api/orders/1
-```
-
-### `POST` /api/orders
-
-Inserta un pedido nuevo con total 0. Los productos se agregan después con `POST /api/order-details`, o se puede registrar la venta completa con `POST /api/orders/checkout`.
-
-**Acceso:** Administrador, Cajero
-
-**Cuerpo de la petición**
-
-```json
-{
-  "dni_cliente": "0801199012345",
-  "id_empleado": 2,
-  "id_caja": 1
-}
-```
-
-**Respuesta `200`**
-
-```json
-{
-  "message": "Registro Guardado",
-  "id": 11
-}
-```
-
-`id` es el valor autoincremental generado.
-
-**Respuesta `500`:** falta un campo requerido, llave duplicada, llave foránea inexistente o no se cumple una restricción.
-
-```bash
-curl -b cookies.txt -X POST http://localhost:3000/api/orders \
-  -H "Content-Type: application/json" \
-  -d '{"dni_cliente": "0801199012345", "id_empleado": 2, "id_caja": 1}'
 ```
 
 ### `POST` /api/orders/{id}
@@ -1474,6 +1460,7 @@ curl -b cookies.txt -X DELETE http://localhost:3000/api/orders/1
 
 Registra una venta completa desde el carrito de compras. En una sola transacción:
 
+1. define la caja: el Administrador elige cualquiera con `id_caja`; el Cajero vende siempre en la caja asignada a su empleado (puede omitir `id_caja`);
 1. valida que el cliente, la caja y los productos existan y que haya stock suficiente;
 2. crea el pedido con el empleado del usuario que inició sesión;
 3. crea el detalle con el precio de venta actual de cada producto y descuenta el stock;
@@ -1524,7 +1511,15 @@ Si cualquier paso falla no se guarda nada. Si un producto aparece varias veces e
 }
 ```
 
-También responde `400` si el carrito está vacío, si falta `dni_cliente` o `id_caja`, si una cantidad no es un entero mayor que 0, o si el cliente o la caja no existen.
+**Respuesta `403`** — el Cajero envía otra caja, o no tiene caja asignada (`No tiene una caja asignada. Pida al administrador que le asigne una.`)
+
+```json
+{
+  "message": "Solo puede vender en su caja asignada (Caja 1)"
+}
+```
+
+También responde `400` si el carrito está vacío, si falta `dni_cliente` (o `id_caja` cuando vende el Administrador), si una cantidad no es un entero mayor que 0, o si el cliente o la caja no existen.
 
 **Respuesta `404`:** un producto no existe.
 
@@ -1541,6 +1536,8 @@ curl -b cookies.txt -X POST http://localhost:3000/api/orders/checkout \
 ## Comprobantes
 
 Comprobante (factura) de un pedido. Relación 1 a 1 con `pedido`. La llave es el código (no es autoincremental).
+
+Los comprobantes se generan automáticamente al registrar una venta con [`POST /api/orders/checkout`](#post-apiorderscheckout). No hay ruta para insertar un comprobante suelto.
 
 **Tabla:** `comprobante` · **Ruta base:** `/api/receipts`
 
@@ -1603,40 +1600,6 @@ Obtiene un registro por su llave.
 
 ```bash
 curl -b cookies.txt http://localhost:3000/api/receipts/000-001-01-00000001
-```
-
-### `POST` /api/receipts
-
-Inserta un registro nuevo.
-
-**Acceso:** Administrador, Cajero
-
-**Cuerpo de la petición**
-
-```json
-{
-  "codigo_comprobante": "000-001-01-00000011",
-  "id_pedido": 11
-}
-```
-
-**Respuesta `200`**
-
-```json
-{
-  "message": "Registro Guardado",
-  "id": "000-001-01-00000011"
-}
-```
-
-`id` es la misma llave enviada en el cuerpo.
-
-**Respuesta `500`:** falta un campo requerido, llave duplicada, llave foránea inexistente o no se cumple una restricción.
-
-```bash
-curl -b cookies.txt -X POST http://localhost:3000/api/receipts \
-  -H "Content-Type: application/json" \
-  -d '{"codigo_comprobante": "000-001-01-00000011", "id_pedido": 11}'
 ```
 
 ### `POST` /api/receipts/{id}
@@ -2192,7 +2155,7 @@ curl -b cookies.txt http://localhost:3000/api/product-suppliers/1/1
 
 Inserta un registro nuevo.
 
-**Acceso:** Administrador, Bodeguero
+**Acceso:** Administrador
 
 **Cuerpo de la petición**
 
@@ -2224,7 +2187,7 @@ curl -b cookies.txt -X POST http://localhost:3000/api/product-suppliers \
 
 Actualiza un registro. Solo se modifican los campos enviados.
 
-**Acceso:** Administrador, Bodeguero
+**Acceso:** Administrador
 
 **Parámetros de ruta**
 
@@ -2317,7 +2280,9 @@ Usuarios del sistema (relación 1 a 1 con `empleado`). La contraseña se guarda 
 | `contrasena_hash` | string(255) | Hash bcrypt. Nunca se devuelve ni se puede enviar. |
 | `rol` | enum | `Administrador`, `Cajero`, `Bodeguero`. |
 | `estado` | enum | `activo` (por defecto), `inactivo`, `bloqueado`. |
-| `intentos_fallidos` | integer | Contraseñas incorrectas seguidas. Al llegar a 5 el usuario se bloquea. |
+| `intentos_fallidos` | integer | Contraseñas incorrectas seguidas. Al llegar a 5 se aplica el bloqueo temporal. |
+| `bloqueado_hasta` | datetime | Fin del bloqueo temporal. `null` si no está bloqueado. |
+| `minutos_bloqueo` | integer | Solo lectura: minutos que faltan del bloqueo temporal (0 si no está bloqueado). |
 | `ultimo_acceso` | datetime | Último inicio de sesión correcto. `null` si nunca ha iniciado sesión. |
 | `fecha_creacion` | datetime | Automática. |
 
@@ -2507,6 +2472,38 @@ Actualiza un usuario. Solo acepta `nombre_usuario`, `rol` y `estado`; cualquier 
 curl -b cookies.txt -X POST http://localhost:3000/api/users/2 \
   -H "Content-Type: application/json" \
   -d '{"estado":"activo"}'
+```
+
+### `POST` /api/users/{id}/unlock
+
+Desbloquea a un usuario: quita el bloqueo temporal, reinicia `intentos_fallidos` a 0 y, si su `estado` era `bloqueado`, lo pasa a `activo`.
+
+**Acceso:** Administrador
+
+**Parámetros de ruta**
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `id` | integer | Id del usuario (`id_usuario`) |
+
+**Respuesta `200`**
+
+```json
+{
+  "message": "Usuario desbloqueado"
+}
+```
+
+**Respuesta `404`**
+
+```json
+{
+  "message": "Registro no encontrado"
+}
+```
+
+```bash
+curl -b cookies.txt -X POST http://localhost:3000/api/users/4/unlock
 ```
 
 ### `POST` /api/users/{id}/password

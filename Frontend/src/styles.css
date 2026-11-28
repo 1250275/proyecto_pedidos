@@ -7,7 +7,19 @@
   --color-exito-oscuro: #246f5e;
   --color-warning: #ad2b0b;
   --color-warning-oscuro: #8c2209;
+  --color-principal-suave: #f8e3e5;
+  --color-exito-suave: #e3f2ee;
+  --color-encabezado-suave: #fde8e1;
 
+  --texto: #1f1b1c;
+  --texto-tenue: #6b6466;
+  --fondo: #f6f3f3;
+  --borde: #ebe4e5;
+  --sombra: 0 4px 18px rgba(40, 20, 22, 0.06);
+  --radio: 1.1rem;
+
+  --bs-body-color: var(--texto);
+  --bs-border-radius: 0.6rem;
   --bs-primary: var(--color-principal);
   --bs-primary-rgb: 170, 14, 27;
   --bs-success: var(--color-exito);
@@ -28,7 +40,160 @@ body {
 body {
   margin: 0;
   font-family: Roboto, 'Helvetica Neue', sans-serif;
-  background-color: #f7f5f5;
+  background-color: var(--fondo);
+  color: var(--texto);
+}
+
+.tarjeta,
+.card {
+  background: #fff;
+  border: 0;
+  border-top: 3px solid var(--color-principal);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  margin-bottom: 1.25rem;
+  animation: aparecer 0.35s ease both;
+}
+
+.tarjeta {
+  padding: 1.35rem 1.5rem;
+}
+
+.card-body {
+  padding: 1.35rem 1.5rem;
+}
+
+.card.mb-4 {
+  margin-bottom: 1.25rem !important;
+}
+
+.titulo-seccion {
+  margin: 0 0 1rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texto-tenue);
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: -0.5rem 0 1.25rem;
+  color: var(--texto-tenue);
+  font-size: 0.88rem;
+}
+.aviso mat-icon {
+  font-size: 1.15rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  color: var(--color-principal);
+}
+
+.form-label {
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+.form-control,
+.form-select {
+  border-color: var(--borde);
+  border-radius: 0.7rem;
+  padding: 0.6rem 0.85rem;
+  background-color: #fcfafa;
+}
+
+.form-select {
+  padding-right: 2.25rem;
+}
+
+.form-control[readonly] {
+  background-color: #f3efef;
+}
+
+.btn {
+  border-radius: 0.65rem;
+  font-weight: 500;
+}
+
+.btn-sm {
+  border-radius: 0.55rem;
+  padding: 0.3rem 0.7rem;
+}
+
+.btn-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.65rem 1.2rem;
+  box-shadow: 0 6px 14px rgba(170, 14, 27, 0.25);
+}
+.btn-cta mat-icon {
+  font-size: 1.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.chip {
+  display: inline-block;
+  background: var(--color-principal-suave);
+  color: var(--color-principal);
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.55rem;
+}
+
+.der {
+  text-align: right !important;
+}
+
+.fuerte {
+  font-weight: 600;
+}
+
+.tenue {
+  color: var(--texto-tenue);
+}
+
+.vacio {
+  text-align: center;
+  color: var(--texto-tenue);
+  padding: 2.25rem 0 !important;
+}
+
+.fila-enlace {
+  cursor: pointer;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .tarjeta,
+  .card-body {
+    padding: 1.1rem 1rem;
+  }
 }
 
 .bg-principal {
@@ -84,21 +249,63 @@ body {
 .form-control:focus,
 .form-select:focus {
   border-color: var(--color-principal);
-  box-shadow: 0 0 0 0.2rem rgba(170, 14, 27, 0.2);
+  background-color: #fff;
+  box-shadow: 0 0 0 0.2rem rgba(170, 14, 27, 0.15);
+}
+
+.table-responsive {
+  margin-top: 0.25rem;
+}
+
+.table {
+  border-collapse: separate;
+  border-spacing: 0 5px;
+  margin-bottom: 0;
+}
+
+.table > :not(caption) > * > * {
+  border: 0;
+  padding: 0.7rem 0.9rem;
+  vertical-align: middle;
 }
 
 .table > thead > tr > th {
   background-color: var(--color-encabezado-tabla);
   color: #fff;
-  border-color: var(--color-encabezado-tabla);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.table > thead > tr > th:first-child {
+  border-radius: 0.7rem 0 0 0.7rem;
+}
+
+.table > thead > tr > th:last-child {
+  border-radius: 0 0.7rem 0.7rem 0;
 }
 
 .table > tbody > tr > td {
   background-color: var(--color-filas-tabla);
+  transition: background-color 0.15s;
+}
+
+.table > tbody > tr > td:first-child {
+  border-radius: 0.7rem 0 0 0.7rem;
+}
+
+.table > tbody > tr > td:last-child {
+  border-radius: 0 0.7rem 0.7rem 0;
+}
+
+.table > tbody > tr > td:only-child {
+  border-radius: 0.7rem;
 }
 
 .table-hover > tbody > tr:hover > td {
   background-color: #f9dcd6;
+  --bs-table-hover-bg: #f9dcd6;
 }
 
 .exportando .no-export {

@@ -16,37 +16,42 @@ export interface GrupoMenu {
   opciones: OpcionMenu[];
 }
 
+const TODOS = [ROLES.ADMIN, ROLES.CASHIER, ROLES.WAREHOUSE];
+const ADMIN_CAJERO = [ROLES.ADMIN, ROLES.CASHIER];
+const ADMIN_BODEGA = [ROLES.ADMIN, ROLES.WAREHOUSE];
+const SOLO_ADMIN = [ROLES.ADMIN];
+
 export const MENU: GrupoMenu[] = [
   {
     titulo: 'Ventas',
     opciones: [
-      {
-        titulo: 'Nueva venta',
-        ruta: '/nueva-venta',
-        escribir: [ROLES.ADMIN, ROLES.CASHIER],
-        ver: [ROLES.ADMIN, ROLES.CASHIER],
-      },
-      { titulo: 'Pedidos', ruta: '/pedidos', escribir: [ROLES.ADMIN, ROLES.CASHIER] },
-      { titulo: 'Detalle de pedidos', ruta: '/detalle-pedidos', escribir: [ROLES.ADMIN, ROLES.CASHIER] },
-      { titulo: 'Comprobantes', ruta: '/comprobantes', escribir: [ROLES.ADMIN, ROLES.CASHIER] },
-      { titulo: 'Reclamos', ruta: '/reclamos', escribir: [ROLES.ADMIN, ROLES.CASHIER] },
-      { titulo: 'Clientes', ruta: '/clientes', escribir: [ROLES.ADMIN, ROLES.CASHIER] },
+      { titulo: 'Nueva venta', ruta: '/nueva-venta', escribir: ADMIN_CAJERO, ver: ADMIN_CAJERO },
+      { titulo: 'Pedidos', ruta: '/pedidos', escribir: ADMIN_CAJERO, ver: TODOS },
+      { titulo: 'Detalle de pedidos', ruta: '/detalle-pedidos', escribir: ADMIN_CAJERO, ver: TODOS },
+      { titulo: 'Comprobantes', ruta: '/comprobantes', escribir: ADMIN_CAJERO, ver: TODOS },
+      { titulo: 'Reclamos', ruta: '/reclamos', escribir: ADMIN_CAJERO, ver: ADMIN_CAJERO },
+      { titulo: 'Clientes', ruta: '/clientes', escribir: ADMIN_CAJERO, ver: ADMIN_CAJERO },
     ],
   },
   {
     titulo: 'Inventario',
     opciones: [
-      { titulo: 'Productos', ruta: '/productos', escribir: [ROLES.ADMIN, ROLES.WAREHOUSE] },
-      { titulo: 'Proveedores', ruta: '/proveedores', escribir: [ROLES.ADMIN, ROLES.WAREHOUSE] },
-      { titulo: 'Detalle de proveedores', ruta: '/detalle-proveedores', escribir: [ROLES.ADMIN, ROLES.WAREHOUSE] },
+      { titulo: 'Productos', ruta: '/productos', escribir: SOLO_ADMIN, ver: ADMIN_BODEGA },
+      { titulo: 'Proveedores', ruta: '/proveedores', escribir: SOLO_ADMIN, ver: ADMIN_BODEGA },
+      { titulo: 'Detalle de proveedores', ruta: '/detalle-proveedores', escribir: SOLO_ADMIN, ver: ADMIN_BODEGA },
     ],
   },
   {
     titulo: 'Administración',
     opciones: [
-      { titulo: 'Empleados', ruta: '/empleados', escribir: [ROLES.ADMIN] },
-      { titulo: 'Cajas', ruta: '/cajas', escribir: [ROLES.ADMIN] },
-      { titulo: 'Usuarios', ruta: '/usuarios', escribir: [ROLES.ADMIN], ver: [ROLES.ADMIN] },
+      { titulo: 'Empleados', ruta: '/empleados', escribir: SOLO_ADMIN, ver: SOLO_ADMIN },
+      { titulo: 'Cajas', ruta: '/cajas', escribir: SOLO_ADMIN, ver: SOLO_ADMIN },
+      { titulo: 'Usuarios', ruta: '/usuarios', escribir: SOLO_ADMIN, ver: SOLO_ADMIN },
     ],
   },
 ];
+
+const opcion = (ruta: string) => MENU.flatMap((g) => g.opciones).find((o) => o.ruta === ruta)!;
+
+export const rolesVer = (ruta: string) => ({ roles: opcion(ruta).ver });
+export const rolesEscribir = (ruta: string) => ({ roles: opcion(ruta).escribir });

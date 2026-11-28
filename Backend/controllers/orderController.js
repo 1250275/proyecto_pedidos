@@ -1,5 +1,6 @@
 const { HttpError, isPositiveInteger, runTransaction } = require('../utils/transaction');
 const { adjustDrawer } = require('../utils/drawer');
+const ROLES = require('../constants/roles');
 
 const controller = {};
 
@@ -25,18 +26,6 @@ controller.edit = (req, res) => {
             if (err) return res.status(500).json(err);
             if (order.length === 0) return res.status(404).json({ message: "Registro no encontrado" });
             res.json(order[0]);
-        });
-    });
-};
-
-// Insertar un registro (el total empieza en 0 y lo calcula el detalle)
-controller.save = (req, res) => {
-    const { total, ...data } = req.body;
-    req.getConnection((error, conn) => {
-        if (error) return res.status(500).json(error);
-        conn.query('insert into pedido set ?', [data], (err, result) => {
-            if (err) return res.status(500).json(err);
-            res.json({ message: "Registro Guardado", id: result.insertId });
         });
     });
 };
@@ -82,9 +71,10 @@ controller.delete = (req, res) => {
 
 // Registrar una venta completa desde el carrito: pedido, detalle, stock, comprobante y caja
 controller.checkout = (req, res) => {
-    const { dni_cliente, id_caja, productos } = req.body;
-    if (!dni_cliente || !id_caja) {
-        return res.status(400).json({ message: "Debe enviar dni_cliente e id_caja" });
+    const { dni_cliente, productos } = req.body;
+    let { id_caja } = req.body;
+    if (!dni_cliente) {
+        return res.status(400).json({ message: "Debe enviar dni_cliente" });
     }
     if (!Array.isArray(productos) || productos.length === 0) {
         return res.status(400).json({ message: "El carrito está vacío" });
@@ -103,6 +93,17 @@ controller.checkout = (req, res) => {
         const [employees] = await db.query('select id_empleado from usuarios where id_usuario = ?', [req.user.id_usuario]);
         if (employees.length === 0) throw new HttpError(400, "El usuario no tiene un empleado asociado");
         const id_empleado = employees[0].id_empleado;
+
+        // el administrador elige cualquier caja; los demás venden solo en la caja asignada a su empleado
+        if (req.user.rol !== ROLES.ADMIN) {
+            const [own] = await db.query('select id_caja from caja where id_empleado = ?', [id_empleado]);
+            if (own.length === 0) throw new HttpError(403, "No tiene una caja asignada. Pida al administrador que le asigne una.");
+            if (id_caja && Number(id_caja) !== own[0].id_caja) {
+                throw new HttpError(403, `Solo puede vender en su caja asignada (Caja ${own[0].id_caja})`);
+            }
+            id_caja = own[0].id_caja;
+        }
+        if (!id_caja) throw new HttpError(400, "Debe enviar id_caja");
 
         const [customers] = await db.query('select dni_cliente from cliente where dni_cliente = ?', [dni_cliente]);
         if (customers.length === 0) throw new HttpError(400, "Cliente no encontrado");

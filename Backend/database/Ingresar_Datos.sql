@@ -9,14 +9,6 @@ SET NAMES utf8mb4;
 START TRANSACTION;
 
 -- ---------------------------------------------------------------------
--- Cajas (monto = fondo inicial L. 1,000 + ventas registradas)
--- ---------------------------------------------------------------------
-INSERT INTO caja (id_caja, monto_dinero) VALUES
-(1, 2648.00),
-(2, 2181.00),
-(3, 1794.00);
-
--- ---------------------------------------------------------------------
 -- Empleados
 -- ---------------------------------------------------------------------
 INSERT INTO empleado (id_empleado, nombre, apellidos, dni, email, cargo, fecha_ingreso, fecha_nacimiento) VALUES
@@ -25,6 +17,14 @@ INSERT INTO empleado (id_empleado, nombre, apellidos, dni, email, cargo, fecha_i
 (3, 'José',    'Martínez Flores',  '0501199533333', 'jose.martinez@tienda.hn', 'Cajero',        '2022-01-10', '1995-02-03'),
 (4, 'María',   'Hernández Castro', '0801199744444', 'maria.hernandez@tienda.hn','Cajero',       '2023-08-01', '1997-11-30'),
 (5, 'Luis',    'Ramírez Pineda',   '1804199055555', 'luis.ramirez@tienda.hn',  'Bodeguero',     '2020-02-20', '1990-07-08');
+
+-- ---------------------------------------------------------------------
+-- Cajas (monto = fondo inicial L. 1,000 + ventas registradas; cada una asignada a un cajero)
+-- ---------------------------------------------------------------------
+INSERT INTO caja (id_caja, monto_dinero, id_empleado) VALUES
+(1, 2648.00, 2),
+(2, 2181.00, 3),
+(3, 1794.00, 4);
 
 -- ---------------------------------------------------------------------
 -- Clientes

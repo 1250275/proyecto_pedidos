@@ -1,4 +1,5 @@
-<h1 class="h4 mb-3">Registro de Usuarios</h1>
+<app-encabezado seccion="Administración" titulo="Usuarios" icono="manage_accounts" [total]="TUser.length"
+  etiqueta="usuarios del sistema"></app-encabezado>
 
 <div class="card mb-4">
   <div class="card-body">
@@ -47,40 +48,48 @@
   </div>
 </div>
 
-<app-barra-tabla [(filtro)]="filterPost" titulo="Usuarios"></app-barra-tabla>
+<section class="tarjeta">
+  <app-barra-tabla [(filtro)]="filterPost" titulo="Usuarios"></app-barra-tabla>
 
-<div class="table-responsive">
-  <table class="table table-bordered table-hover" id="tabla">
-    <thead>
-      <tr>
-        <th>NO</th>
-        <th>EMPLEADO</th>
-        <th>USUARIO</th>
-        <th>ROL</th>
-        <th>ESTADO</th>
-        <th>INTENTOS FALLIDOS</th>
-        <th>ÚLTIMO ACCESO</th>
-        <th class="no-export">ACCIONES</th>
-      </tr>
-    </thead>
-    <tbody *ngIf="TUser | filtro: filterPost as filtrados">
-      <tr *ngFor="let User of filtrados">
-        <td>{{ User.id_usuario }}</td>
-        <td>{{ User.nombre_empleado }}</td>
-        <td>{{ User.nombre_usuario }}</td>
-        <td>{{ User.rol }}</td>
-        <td><span class="badge" [ngClass]="claseEstado(User.estado)">{{ User.estado }}</span></td>
-        <td>{{ User.intentos_fallidos }}</td>
-        <td>{{ User.ultimo_acceso ?? 'Nunca' }}</td>
-        <td class="text-nowrap no-export">
-          <button class="btn btn-success btn-sm me-1" [routerLink]="['/usuarios/edit', User.id_usuario]">Actualizar</button>
-          <button *ngIf="User.id_usuario !== idActual" class="btn btn-warning btn-sm"
-            (click)="EliminarData(User.id_usuario, User.nombre_usuario)">Eliminar</button>
-        </td>
-      </tr>
-      <tr *ngIf="filtrados.length === 0">
-        <td colspan="8" class="text-center text-muted">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
+  <div class="table-responsive">
+    <table class="table table-hover" id="tabla">
+      <thead>
+        <tr>
+          <th>NO</th>
+          <th>EMPLEADO</th>
+          <th>USUARIO</th>
+          <th>ROL</th>
+          <th>ESTADO</th>
+          <th>INTENTOS FALLIDOS</th>
+          <th>ÚLTIMO ACCESO</th>
+          <th class="no-export">ACCIONES</th>
+        </tr>
+      </thead>
+      <tbody *ngIf="TUser | filtro: filterPost as filtrados">
+        <tr *ngFor="let User of filtrados">
+          <td>{{ User.id_usuario }}</td>
+          <td>{{ User.nombre_empleado }}</td>
+          <td>{{ User.nombre_usuario }}</td>
+          <td>{{ User.rol }}</td>
+          <td class="text-nowrap">
+            <span class="badge" [ngClass]="claseEstado(User.estado)">{{ User.estado }}</span>
+            <span *ngIf="User.minutos_bloqueo > 0" class="badge text-bg-warning ms-1"
+              [title]="'Bloqueado hasta ' + User.bloqueado_hasta">bloqueo temporal: {{ User.minutos_bloqueo }} min</span>
+          </td>
+          <td>{{ User.intentos_fallidos }} de {{ maxIntentos }}</td>
+          <td>{{ User.ultimo_acceso ?? 'Nunca' }}</td>
+          <td class="text-nowrap no-export">
+            <button *ngIf="necesitaDesbloqueo(User)" class="btn btn-primary btn-sm me-1"
+              (click)="Desbloquear(User)">Desbloquear</button>
+            <button class="btn btn-success btn-sm me-1" [routerLink]="['/usuarios/edit', User.id_usuario]">Actualizar</button>
+            <button *ngIf="User.id_usuario !== idActual" class="btn btn-warning btn-sm"
+              (click)="EliminarData(User.id_usuario, User.nombre_usuario)">Eliminar</button>
+          </td>
+        </tr>
+        <tr *ngIf="filtrados.length === 0">
+          <td colspan="8" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

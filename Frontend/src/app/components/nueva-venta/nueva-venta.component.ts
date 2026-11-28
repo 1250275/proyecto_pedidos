@@ -31,8 +31,17 @@ export class NuevaVentaComponent implements OnInit {
     private exportar: ExportService,
   ) {}
 
+  eligeCaja = false;
+  cajaPropia: number | null = null;
+
   ngOnInit(): void {
     this.carrito.cargar();
+    this.eligeCaja = this.auth.esAdmin;
+    this.cajaPropia = this.auth.usuario?.id_caja ?? null;
+    if (!this.eligeCaja) {
+      this.carrito.id_caja = this.cajaPropia;
+      this.carrito.guardar();
+    }
     this.getProductos();
     this.Data.getDropListClientes().subscribe((data: any) => {
       this.Clientelist = data;
@@ -91,7 +100,9 @@ export class NuevaVentaComponent implements OnInit {
   ConfirmarVenta() {
     if (this.carrito.items.length === 0) return alert('El carrito está vacío');
     if (!this.carrito.dni_cliente) return alert('Seleccione el cliente de la lista');
-    if (!this.carrito.id_caja) return alert('Seleccione la caja');
+    if (!this.carrito.id_caja) {
+      return alert(this.eligeCaja ? 'Seleccione la caja' : 'No tiene una caja asignada. Pida al administrador que le asigne una.');
+    }
     if (this.cambio != null && this.cambio < 0) return alert('El efectivo recibido no alcanza para el total');
     if (!confirm('¿Confirmar la venta por L ' + this.carrito.total.toFixed(2) + '?')) return;
 

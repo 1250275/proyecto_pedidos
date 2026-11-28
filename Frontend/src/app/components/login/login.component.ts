@@ -16,7 +16,7 @@ export class LoginComponent {
   };
   mensajeError = '';
   cargando = false;
-  mostrarContrasena = false; // ← NUEVA
+  mostrarContrasena = false;
 
   constructor(private auth: AuthService, private router: Router) {}
 

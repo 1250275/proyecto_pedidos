@@ -6,7 +6,7 @@ import { Observable, throwError, catchError } from 'rxjs';
   providedIn: 'root',
 })
 export class DataService {
-  API_URI = 'http://127.0.0.1:3000/api';
+  API_URI = `http://${window.location.hostname}:3000/api`;
 
   constructor(private http: HttpClient) {}
 
@@ -81,7 +81,9 @@ export class DataService {
       errorMessage = 'No se puede eliminar: el registro está siendo usado en otra tabla';
     } else if (codigo === 'ER_DUP_ENTRY') {
       const valor = /Duplicate entry '(.*)' for key/.exec(error.error.sqlMessage ?? '')?.[1];
-      errorMessage = 'Ya existe un registro con ' + (valor ? 'el valor "' + valor + '"' : 'esos datos');
+      errorMessage = (error.error.sqlMessage ?? '').includes('uq_caja_empleado')
+        ? 'Ese empleado ya tiene una caja asignada'
+        : 'Ya existe un registro con ' + (valor ? 'el valor "' + valor + '"' : 'esos datos');
     } else if (codigo === 'ER_CHECK_CONSTRAINT_VIOLATED') {
       errorMessage = 'Los datos no cumplen las reglas de la tabla: ' + (error.error.sqlMessage ?? '');
     } else if (error.error?.sqlMessage) {

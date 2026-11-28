@@ -1,4 +1,11 @@
-<h1 class="h4 mb-3">Registro de Cajas</h1>
+<app-encabezado seccion="Administración" titulo="Cajas" icono="point_of_sale" [total]="TUser.length"
+  etiqueta="cajas registradas"></app-encabezado>
+
+<p class="aviso">
+  <mat-icon>info</mat-icon>
+  Cada caja se asigna a un empleado: el cajero solo puede vender en su caja. Un empleado solo puede tener una caja.
+  <strong *ngIf="sinAsignar">{{ sinAsignar }} {{ sinAsignar === 1 ? 'caja sin asignar' : 'cajas sin asignar' }}.</strong>
+</p>
 
 <div class="card mb-4" *ngIf="puedeEscribir">
   <div class="card-body">
@@ -10,35 +17,48 @@
             placeholder="DIGITE EL MONTO" class="form-control" min="0" step="0.01" required />
           <div class="invalid-feedback">Digite un monto mayor o igual a 0</div>
         </div>
+        <div class="col-md-5 form-group">
+          <label for="id_empleado" class="form-label">Empleado asignado</label>
+          <select id="id_empleado" class="form-select" [(ngModel)]="user.id_empleado" name="id_empleado">
+            <option [ngValue]="null">Sin asignar</option>
+            <option *ngFor="let e of Empleadolist" [ngValue]="e.id_empleado" [disabled]="tieneCaja(e.id_empleado)">
+              {{ e.nombre }} {{ e.apellidos }} ({{ e.cargo }}){{ tieneCaja(e.id_empleado) ? ' - ya tiene caja' : '' }}
+            </option>
+          </select>
+        </div>
       </div>
       <button type="submit" class="btn btn-primary mt-3">Agregar</button>
     </form>
   </div>
 </div>
 
-<app-barra-tabla [(filtro)]="filterPost" titulo="Cajas"></app-barra-tabla>
+<section class="tarjeta">
+  <app-barra-tabla [(filtro)]="filterPost" titulo="Cajas"></app-barra-tabla>
 
-<div class="table-responsive">
-  <table class="table table-bordered table-hover" id="tabla">
-    <thead>
-      <tr>
-        <th>NO</th>
-        <th>MONTO DE DINERO</th>
-        <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
-      </tr>
-    </thead>
-    <tbody *ngIf="TUser | filtro: filterPost as filtrados">
-      <tr *ngFor="let User of filtrados">
-        <td>{{ User.id_caja }}</td>
-        <td>L {{ User.monto_dinero | number: '1.2-2' }}</td>
-        <td *ngIf="puedeEscribir" class="text-nowrap no-export">
-          <button class="btn btn-success btn-sm me-1" [routerLink]="['/cajas/edit', User.id_caja]">Actualizar</button>
-          <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.id_caja)">Eliminar</button>
-        </td>
-      </tr>
-      <tr *ngIf="filtrados.length === 0">
-        <td colspan="3" class="text-center text-muted">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
+  <div class="table-responsive">
+    <table class="table table-hover" id="tabla">
+      <thead>
+        <tr>
+          <th>NO</th>
+          <th>EMPLEADO ASIGNADO</th>
+          <th class="der">MONTO DE DINERO</th>
+          <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
+        </tr>
+      </thead>
+      <tbody *ngIf="TUser | filtro: filterPost as filtrados">
+        <tr *ngFor="let User of filtrados">
+          <td><span class="chip">{{ User.id_caja }}</span></td>
+          <td [class.tenue]="!User.nombre_empleado" [class.fuerte]="User.nombre_empleado">{{ User.nombre_empleado ?? 'Sin asignar' }}</td>
+          <td class="der fuerte">L {{ User.monto_dinero | number: '1.2-2' }}</td>
+          <td *ngIf="puedeEscribir" class="text-nowrap no-export">
+            <button class="btn btn-success btn-sm me-1" [routerLink]="['/cajas/edit', User.id_caja]">Actualizar</button>
+            <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.id_caja)">Eliminar</button>
+          </td>
+        </tr>
+        <tr *ngIf="filtrados.length === 0">
+          <td colspan="4" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

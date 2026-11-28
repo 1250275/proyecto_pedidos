@@ -15,6 +15,7 @@ Sistema de pedidos para la base de datos `bd_tienda`:
 
 1. Ejecutar en MySQL `Backend/database/Estructura_DB.sql` y luego `Backend/database/Ingresar_Datos.sql`.
    - Si la base ya existía antes de agregar usuarios, basta con ejecutar `Backend/database/Agregar_Usuarios.sql` y luego `ALTER TABLE empleado DROP COLUMN credencial;`.
+   - Si la base se creó antes de asignar las cajas a empleados y del bloqueo temporal, ejecutar `Backend/database/Actualizar_Cajas_Bloqueo.sql` (agrega `caja.id_empleado` y `usuarios.bloqueado_hasta` sin borrar datos).
 2. En `Backend/`, copiar `.env.template` como `.env` y completar los valores (incluido un `JWT_SECRET` largo y aleatorio).
 3. `npm install`
 4. `npm run dev` (con nodemon) o `npm start`
@@ -44,7 +45,7 @@ Para generar la versión de producción: `npm run build` (queda en `Frontend/dis
 
 - `POST /api/auth/login` guarda el JWT (`id_usuario` y `rol`) en la cookie `httpOnly` `token`.
 - Todas las demás rutas requieren sesión. El frontend debe enviar las peticiones con `withCredentials: true`.
-- Roles fijos: **Administrador**, **Cajero** y **Bodeguero**. Consultar está permitido para todos; insertar y actualizar depende del rol; eliminar y administrar usuarios es solo para el Administrador.
+- Roles fijos: **Administrador**, **Cajero** y **Bodeguero**. Cada rol ve y modifica solo sus módulos (ver la tabla); eliminar y administrar usuarios es solo para el Administrador.
 
 Usuarios de prueba:
 
@@ -56,14 +57,15 @@ Usuarios de prueba:
 | `mhernandez` | `Cajero03*` | Cajero |
 | `lramirez` | `Bodega01*` | Bodeguero |
 
-Permisos por pantalla (todos los roles pueden consultar todas las tablas, excepto Usuarios):
+Accesos por rol (el menú y las rutas del frontend solo muestran lo que cada rol puede ver):
 
-| Pantalla | Agregar y actualizar | Eliminar |
+| Rol | Ve | Agrega y actualiza |
 |---|---|---|
-| Nueva venta, Pedidos, Detalle de pedidos, Comprobantes, Reclamos, Clientes | Administrador, Cajero | Administrador |
-| Productos, Proveedores, Detalle de proveedores | Administrador, Bodeguero | Administrador |
-| Empleados, Gavetas | Administrador | Administrador |
-| Usuarios | Administrador (única pantalla que los demás roles no ven) | Administrador |
+| **Administrador** | Todo | Todo; también es el único que elimina |
+| **Cajero** | Ventas completo (Nueva venta, Pedidos, Detalle de pedidos, Comprobantes, Reclamos) y Clientes | Ventas y Clientes |
+| **Bodeguero** | Inventario (Productos, Proveedores, Detalle de proveedores) y el registro de ventas (Pedidos, Detalle de pedidos, Comprobantes) | Nada: solo consulta |
+
+Administración (Empleados, Cajas y Usuarios) es solo para el Administrador. Los pedidos y comprobantes solo se crean al registrar una venta en **Nueva venta**.
 
 ## Frontend
 
@@ -72,11 +74,14 @@ Angular 21 con `NgModule` (proyecto creado con `ng new Frontend --standalone=fal
 ### Funciones
 
 - **Inicio de sesión** con el JWT en cookie `httpOnly`. Al recargar la página la sesión se recupera con `/api/auth/me`; si expira, vuelve al login.
+- **Bloqueo temporal**: con 5 contraseñas incorrectas seguidas el usuario espera 15 minutos (se desbloquea solo). El login avisa cuando quedan 2 intentos o menos, y el Administrador puede desbloquearlo antes con el botón **Desbloquear** en Usuarios. El bloqueo no cierra las sesiones ya abiertas.
+- **Cajas por empleado**: cada caja se asigna a un empleado en Cajas. En Nueva venta el Cajero vende siempre en su caja (no puede elegir otra); el Administrador puede elegir cualquiera.
 - **Menú responsive** (`mat-menu`) con las opciones permitidas para el rol del usuario.
-- **CRUD de las 11 tablas**: formulario para agregar, tabla con botones Actualizar y Eliminar según el rol, y un componente `-edit` por tabla.
-- **Listas desplegables** para las llaves foráneas (cliente, empleado, gaveta, pedido, producto, proveedor, rol). En las tablas se muestran los nombres en lugar de los códigos.
-- **Nueva venta (carrito de compras)**, para Administrador y Cajero: catálogo de productos con buscador y filtro por categoría, carrito con cantidades limitadas al stock (se conserva al recargar la página), cliente, gaveta, efectivo recibido y cambio. Al confirmar, `POST /api/orders/checkout` registra en una sola transacción el pedido, su detalle, el comprobante, el descuento de stock y la suma a la gaveta. Después se puede imprimir el ticket en PDF (80 mm).
-- **Pedidos**: el detalle se agrega desde el botón Detalle de cada pedido. El backend calcula el subtotal y el total del pedido, descuenta el stock de cada producto y mantiene el dinero de la gaveta: cualquier cambio en el total del pedido (agregar, cambiar o quitar productos, eliminar el pedido o cambiarlo de gaveta) se suma o se resta en su gaveta.
+- **Panel de inicio** según el rol: ventas del mes y de hoy, ticket promedio, gráfica de ventas de los últimos 30 días, productos más vendidos, últimas ventas, unidades y valor del inventario, productos con stock bajo y dinero en cajas (solo Administrador).
+- **CRUD de las tablas**: formulario para agregar, tabla con botones Actualizar y Eliminar según el rol, y un componente `-edit` por tabla. Pedidos y Comprobantes no tienen formulario de alta: se crean desde Nueva venta.
+- **Listas desplegables** para las llaves foráneas (cliente, empleado, caja, pedido, producto, proveedor, rol). En las tablas se muestran los nombres en lugar de los códigos.
+- **Nueva venta (carrito de compras)**, para Administrador y Cajero: catálogo de productos con buscador y filtro por categoría, carrito con cantidades limitadas al stock (se conserva al recargar la página), cliente, caja, efectivo recibido y cambio. Al confirmar, `POST /api/orders/checkout` registra en una sola transacción el pedido, su detalle, el comprobante, el descuento de stock y la suma a la caja. Después se puede imprimir el ticket en PDF (80 mm).
+- **Pedidos y Comprobantes**: al seleccionar un comprobante (o el botón Detalle de un pedido) se abre el detalle del pedido con su comprobante, cliente, empleado, caja y total. El backend calcula el subtotal y el total del pedido, descuenta el stock de cada producto y mantiene el dinero de la caja: cualquier cambio en el total del pedido (agregar, cambiar o quitar productos, eliminar el pedido o cambiarlo de caja) se suma o se resta en su caja.
 - **Buscador** en cada tabla (pipe `filtro`), sin distinguir mayúsculas ni tildes.
 - **Exportar a Excel** (`xlsx`) y **Descargar PDF** (`jspdf` + `html2canvas`) de lo que se ve en la tabla, sin la columna de acciones.
 - Validación de formularios con Bootstrap y mensajes de error del backend (permisos, registros duplicados, registros en uso, stock insuficiente).
@@ -96,6 +101,7 @@ Angular 21 con `NgModule` (proyecto creado con `ng new Frontend --standalone=fal
 | `Interfaces/user.ts` | Interfaces de las tablas |
 | `components/login`, `inicio`, `navegacion` | Pantalla de login, página de inicio y menú |
 | `components/barra-tabla` | Buscador y botones de Excel y PDF que usan todas las tablas |
+| `components/encabezado` | Título de cada pantalla con su sección, total de registros y botón Volver |
 | `components/<tabla>` y `components/<tabla>-edit` | Listado con formulario y pantalla de actualizar de cada tabla |
 
 Los colores están definidos como variables en `src/styles.css` (principal `#AA0E1B`, encabezado de tabla `#F26440`, filas `#FDEFED`, éxito `#2D8B76`, warning `#AD2B0B`).
@@ -111,12 +117,12 @@ La documentación completa de cada endpoint (esquemas, acceso por rol, ejemplos 
 | Autenticación | `/api/auth` (`login`, `logout`, `me`, `change-password`) |
 | Usuarios | `/api/users` |
 | Roles | `/api/roles` |
-| Gavetas | `/api/drawers` |
+| Cajas | `/api/drawers` |
 | Empleados | `/api/employees` |
 | Clientes | `/api/customers` |
 | Productos | `/api/products` |
 | Proveedores | `/api/suppliers` |
-| Pedidos | `/api/orders` (y `POST /api/orders/checkout` para ventas desde el carrito) |
+| Pedidos | `/api/orders` (se crean con `POST /api/orders/checkout`, desde el carrito) |
 | Comprobantes | `/api/receipts` |
 | Reclamos | `/api/complaints` |
 | Detalle de pedidos | `/api/order-details/:orderId/:productId` |

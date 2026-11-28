@@ -68,6 +68,10 @@
   border-left: 0;
 }
 
+.login-input .form-control:not(:last-child) {
+  border-right: 0;
+}
+
 .login-input .form-control::placeholder {
   color: #a9a9a9;
 }
@@ -77,16 +81,23 @@
 }
 
 /* Botón ver contraseña */
-.login-input .toggle-password {
-  border-left: 0;
-  color: #8a8a8a;
+.login-input .toggle-password,
+.login-input .toggle-password:hover,
+.login-input .toggle-password:focus,
+.login-input .toggle-password:focus-visible,
+.login-input .toggle-password:active {
   display: flex;
   align-items: center;
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-left: 0;
+  color: #8a8a8a;
+  box-shadow: none;
+  outline: none;
 }
 .login-input .toggle-password:hover,
-.login-input .toggle-password:focus {
+.login-input .toggle-password:focus-visible {
   color: var(--brand);
-  box-shadow: none;
 }
 
 /* Resalta todo el grupo cuando hay foco */
@@ -101,17 +112,6 @@
 }
 .login-input:focus-within .input-group-text {
   color: var(--brand);
-}
-
-/* Enlace olvidó contraseña */
-.forgot-link {
-  font-size: 0.875rem;
-  color: var(--brand);
-  text-decoration: none;
-}
-.forgot-link:hover {
-  color: var(--brand-dark);
-  text-decoration: underline;
 }
 
 /* Botón principal */

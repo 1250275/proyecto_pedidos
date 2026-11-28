@@ -1,4 +1,5 @@
-<h1 class="h4 mb-3">Registro de Productos</h1>
+<app-encabezado seccion="Inventario" titulo="Productos" icono="inventory_2" [total]="TUser.length"
+  etiqueta="productos en catálogo"></app-encabezado>
 
 <div class="card mb-4" *ngIf="puedeEscribir">
   <div class="card-body">
@@ -56,46 +57,48 @@
   </div>
 </div>
 
-<app-barra-tabla [(filtro)]="filterPost" titulo="Productos"></app-barra-tabla>
+<section class="tarjeta">
+  <app-barra-tabla [(filtro)]="filterPost" titulo="Productos"></app-barra-tabla>
 
-<div class="table-responsive">
-  <table class="table table-bordered table-hover" id="tabla">
-    <thead>
-      <tr>
-        <th>NO</th>
-        <th>NOMBRE</th>
-        <th>MARCA</th>
-        <th>CATEGORÍA</th>
-        <th>PRECIO COMPRA</th>
-        <th>PRECIO VENTA</th>
-        <th>STOCK</th>
-        <th>STOCK MÍNIMO</th>
-        <th>DESCRIPCIÓN</th>
-        <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
-      </tr>
-    </thead>
-    <tbody *ngIf="TUser | filtro: filterPost as filtrados">
-      <tr *ngFor="let User of filtrados">
-        <td>{{ User.id_producto }}</td>
-        <td>{{ User.nombre }}</td>
-        <td>{{ User.marca }}</td>
-        <td>{{ User.categoria }}</td>
-        <td>L {{ User.precio_compra | number: '1.2-2' }}</td>
-        <td>L {{ User.precio_venta | number: '1.2-2' }}</td>
-        <td>
-          {{ User.stock }}
-          <span *ngIf="User.stock <= User.stock_limite" class="badge text-bg-warning ms-1">Bajo</span>
-        </td>
-        <td>{{ User.stock_limite }}</td>
-        <td>{{ User.descripcion }}</td>
-        <td *ngIf="puedeEscribir" class="text-nowrap no-export">
-          <button class="btn btn-success btn-sm me-1" [routerLink]="['/productos/edit', User.id_producto]">Actualizar</button>
-          <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.id_producto, User.nombre)">Eliminar</button>
-        </td>
-      </tr>
-      <tr *ngIf="filtrados.length === 0">
-        <td colspan="10" class="text-center text-muted">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
+  <div class="table-responsive">
+    <table class="table table-hover" id="tabla">
+      <thead>
+        <tr>
+          <th>NO</th>
+          <th>NOMBRE</th>
+          <th>MARCA</th>
+          <th>CATEGORÍA</th>
+          <th>PRECIO COMPRA</th>
+          <th>PRECIO VENTA</th>
+          <th>STOCK</th>
+          <th>STOCK MÍNIMO</th>
+          <th>DESCRIPCIÓN</th>
+          <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
+        </tr>
+      </thead>
+      <tbody *ngIf="TUser | filtro: filterPost as filtrados">
+        <tr *ngFor="let User of filtrados">
+          <td>{{ User.id_producto }}</td>
+          <td>{{ User.nombre }}</td>
+          <td>{{ User.marca }}</td>
+          <td>{{ User.categoria }}</td>
+          <td>L {{ User.precio_compra | number: '1.2-2' }}</td>
+          <td>L {{ User.precio_venta | number: '1.2-2' }}</td>
+          <td>
+            {{ User.stock }}
+            <span *ngIf="User.stock <= User.stock_limite" class="badge text-bg-warning ms-1">Bajo</span>
+          </td>
+          <td>{{ User.stock_limite }}</td>
+          <td>{{ User.descripcion }}</td>
+          <td *ngIf="puedeEscribir" class="text-nowrap no-export">
+            <button class="btn btn-success btn-sm me-1" [routerLink]="['/productos/edit', User.id_producto]">Actualizar</button>
+            <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.id_producto, User.nombre)">Eliminar</button>
+          </td>
+        </tr>
+        <tr *ngIf="filtrados.length === 0">
+          <td colspan="10" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

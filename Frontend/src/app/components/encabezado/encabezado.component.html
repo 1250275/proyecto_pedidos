@@ -1,0 +1,21 @@
+<header class="encabezado">
+  <div class="texto">
+    <a *ngIf="volver" [routerLink]="volver" class="volver">
+      <mat-icon>arrow_back</mat-icon>
+      Volver
+    </a>
+    <p *ngIf="seccion && !volver" class="seccion">{{ seccion }}</p>
+    <h1>{{ titulo }}</h1>
+  </div>
+
+  <div class="lado">
+    <ng-content></ng-content>
+    <div class="resumen" *ngIf="total !== null">
+      <span class="icono"><mat-icon>{{ icono }}</mat-icon></span>
+      <div>
+        <strong>{{ total }}</strong>
+        <span>{{ etiqueta }}</span>
+      </div>
+    </div>
+  </div>
+</header>

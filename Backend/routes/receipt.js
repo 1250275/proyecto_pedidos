@@ -15,7 +15,6 @@ const canDelete = authorize(ROLES.ADMIN);
 
 // Rutas de la tabla comprobante
 router.get('/', receiptController.list);                       // listar todos (todos los roles)
-router.post('/', canWrite, receiptController.save);            // insertar
 router.delete('/:id', canDelete, receiptController.delete);    // eliminar por id
 router.get('/:id', receiptController.edit);                    // obtener por id (todos los roles)
 router.post('/:id', canWrite, receiptController.update);       // actualizar por id

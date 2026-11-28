@@ -1,48 +1,174 @@
-<div class="inicio">
-  <!-- Bienvenida -->
-  <header class="bienvenida">
-    <div>
-      <p class="fecha mb-1">{{ fechaHoy }}</p>
-      <h1 class="h3 mb-1">{{ saludo }}, {{ auth.usuario?.nombre }} {{ auth.usuario?.apellidos }}</h1>
-      <span class="badge bg-principal">{{ auth.usuario?.rol }}</span>
+<header class="bienvenida">
+  <div>
+    <p class="fecha">{{ fechaHoy }}</p>
+    <h1>{{ saludo }}, {{ auth.usuario?.nombre }}</h1>
+    <span class="rol"><mat-icon>verified_user</mat-icon>{{ auth.usuario?.rol }}</span>
+  </div>
+  <a *ngIf="puedeVender" routerLink="/nueva-venta" class="btn btn-primary btn-cta">
+    <mat-icon>add_shopping_cart</mat-icon>
+    Nueva venta
+  </a>
+</header>
+
+<div *ngIf="cargando" class="cargando">
+  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+  Cargando resumen...
+</div>
+
+<ng-container *ngIf="!cargando">
+  <section class="indicadores">
+    <ng-container *ngIf="verVentas">
+      <div class="indicador destacado">
+        <span class="indicador-icono"><mat-icon>payments</mat-icon></span>
+        <span class="indicador-titulo">Ventas del mes</span>
+        <strong>L {{ ventasMes | number: '1.2-2' }}</strong>
+        <span class="indicador-nota">{{ pedidosMes }} pedidos</span>
+      </div>
+      <div class="indicador">
+        <span class="indicador-icono"><mat-icon>today</mat-icon></span>
+        <span class="indicador-titulo">Ventas de hoy</span>
+        <strong>L {{ ventasHoy | number: '1.2-2' }}</strong>
+        <span class="indicador-nota">{{ pedidosHoy }} {{ pedidosHoy === 1 ? 'pedido' : 'pedidos' }}</span>
+      </div>
+      <div class="indicador">
+        <span class="indicador-icono"><mat-icon>receipt</mat-icon></span>
+        <span class="indicador-titulo">Ticket promedio</span>
+        <strong>L {{ ticketPromedio | number: '1.2-2' }}</strong>
+        <span class="indicador-nota">por pedido este mes</span>
+      </div>
+    </ng-container>
+
+    <ng-container *ngIf="verInventario">
+      <div class="indicador">
+        <span class="indicador-icono"><mat-icon>inventory_2</mat-icon></span>
+        <span class="indicador-titulo">Unidades en stock</span>
+        <strong>{{ unidadesStock | number }}</strong>
+        <span class="indicador-nota">{{ productos }} productos</span>
+      </div>
+      <div class="indicador">
+        <span class="indicador-icono"><mat-icon>account_balance_wallet</mat-icon></span>
+        <span class="indicador-titulo">Valor del inventario</span>
+        <strong>L {{ valorInventario | number: '1.2-2' }}</strong>
+        <span class="indicador-nota">a precio de compra</span>
+      </div>
+      <a class="indicador" [class.alerta]="stockBajo.length" routerLink="/productos">
+        <span class="indicador-icono"><mat-icon>{{ stockBajo.length ? 'warning' : 'check_circle' }}</mat-icon></span>
+        <span class="indicador-titulo">Stock bajo</span>
+        <strong>{{ stockBajo.length }}</strong>
+        <span class="indicador-nota">{{ stockBajo.length ? 'productos por reabastecer' : 'todo en orden' }}</span>
+      </a>
+    </ng-container>
+
+    <div class="indicador" *ngIf="esAdmin">
+      <span class="indicador-icono"><mat-icon>point_of_sale</mat-icon></span>
+      <span class="indicador-titulo">Dinero en cajas</span>
+      <strong>L {{ dineroCajas | number: '1.2-2' }}</strong>
+      <span class="indicador-nota">todas las cajas</span>
+    </div>
+  </section>
+
+  <div class="row g-3" *ngIf="verVentas">
+    <div class="col-xl-8">
+      <section class="tarjeta h-100">
+        <div class="tarjeta-titulo">
+          <h2 class="titulo-seccion">Ventas de los últimos 30 días</h2>
+          <span class="tenue small">{{ diasConVenta }} días con ventas · máximo L {{ maximoDia | number: '1.0-0' }}</span>
+        </div>
+        <div class="grafica" role="img" [attr.aria-label]="'Ventas diarias de los últimos 30 días, máximo L ' + maximoDia">
+          <div class="columna" *ngFor="let d of dias; let i = index; let ultimo = last" [class.hoy]="ultimo">
+            <div class="barra-zona">
+              <div class="barra" [style.height.%]="d.altura" [class.vacia]="!d.total"></div>
+            </div>
+            <span class="eje" [class.visible]="i % 5 === 4 || ultimo">{{ ultimo ? 'Hoy' : d.etiqueta }}</span>
+            <div class="globo">
+              <span>{{ d.fecha }}</span>
+              <strong>L {{ d.total | number: '1.2-2' }}</strong>
+              <span>{{ d.pedidos }} {{ d.pedidos === 1 ? 'pedido' : 'pedidos' }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
 
-    <a *ngIf="nuevaVenta" [routerLink]="nuevaVenta.ruta" class="btn btn-cta">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 5v14 M5 12h14" />
-      </svg>
-      Nueva venta
-    </a>
-  </header>
-
-  <!-- Grupos de módulos -->
-  <div class="row g-4">
-    <section class="col-12 col-md-6 col-xl-4" *ngFor="let grupo of grupos; let i = index">
-      <div class="grupo acento-{{ i % 3 }}" [style.animation-delay.ms]="i * 80">
-        <h2 class="grupo-titulo">{{ grupo.titulo }}</h2>
-
-        <a *ngFor="let op of grupo.opciones" [routerLink]="op.ruta" class="modulo">
-          <span class="modulo-icono" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path [attr.d]="icono(op.titulo)" />
-            </svg>
-          </span>
-
-          <span class="modulo-texto">
-            <span class="modulo-nombre">{{ op.titulo }}</span>
-            <span class="modulo-desc">{{ descripcion(op.titulo) }}</span>
-          </span>
-
-          <span *ngIf="!puedeEscribir(op.escribir)" class="badge text-bg-light border">Solo consulta</span>
-
-          <svg class="flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 6l6 6-6 6" />
-          </svg>
-        </a>
-      </div>
-    </section>
+    <div class="col-xl-4">
+      <section class="tarjeta h-100">
+        <h2 class="titulo-seccion">Productos más vendidos</h2>
+        <div *ngIf="!masVendidos.length" class="tenue small">Aún no hay ventas.</div>
+        <div class="top" *ngFor="let t of masVendidos; let i = index" [title]="t.unidades + ' unidades · L ' + (t.total | number: '1.2-2')">
+          <div class="top-texto">
+            <span class="top-nombre"><span class="top-pos">{{ i + 1 }}</span>{{ t.nombre }}</span>
+            <span class="top-valor">{{ t.unidades }} u.</span>
+          </div>
+          <div class="top-pista"><div class="top-barra" [style.width.%]="t.ancho"></div></div>
+        </div>
+      </section>
+    </div>
   </div>
-</div>
+
+  <div class="row g-3 mt-0">
+    <div [class.col-xl-7]="verInventario" class="col-12" *ngIf="verVentas">
+      <section class="tarjeta h-100">
+        <div class="tarjeta-titulo">
+          <h2 class="titulo-seccion">Últimas ventas</h2>
+          <a routerLink="/pedidos" class="ver-todo">Ver todas</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>NO</th>
+                <th>FECHA Y HORA</th>
+                <th>CLIENTE</th>
+                <th class="der">TOTAL</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let p of ultimasVentas" class="fila-enlace" routerLink="/detalle-pedidos" [queryParams]="{ pedido: p.id_pedido }">
+                <td><span class="chip">{{ p.id_pedido }}</span></td>
+                <td class="text-nowrap">{{ p.fecha_hora }}</td>
+                <td>{{ nombreCliente(p.dni_cliente) }}</td>
+                <td class="der fuerte text-nowrap">L {{ p.total | number: '1.2-2' }}</td>
+              </tr>
+              <tr *ngIf="!ultimasVentas.length">
+                <td colspan="4" class="vacio">No hay ventas registradas</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div [class.col-xl-5]="verVentas" class="col-12" *ngIf="verInventario">
+      <section class="tarjeta h-100">
+        <div class="tarjeta-titulo">
+          <h2 class="titulo-seccion">Productos con stock bajo</h2>
+          <a routerLink="/productos" class="ver-todo">Ver inventario</a>
+        </div>
+        <div *ngIf="!stockBajo.length" class="todo-bien">
+          <mat-icon>check_circle</mat-icon>
+          Todos los productos están por encima de su stock mínimo.
+        </div>
+        <div class="stock" *ngFor="let p of stockBajo">
+          <div>
+            <div class="fuerte">{{ p.nombre }}</div>
+            <div class="tenue small">Mínimo {{ p.stock_limite }}</div>
+          </div>
+          <span class="stock-cantidad" [class.agotado]="p.stock == 0">{{ p.stock == 0 ? 'Agotado' : p.stock + ' u.' }}</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <h2 class="titulo-seccion mt-4">Accesos rápidos</h2>
+  <div class="accesos">
+    <ng-container *ngFor="let grupo of grupos">
+      <a *ngFor="let op of grupo.opciones" [routerLink]="op.ruta" class="acceso">
+        <span class="acceso-icono"><mat-icon>{{ icono(op.titulo) }}</mat-icon></span>
+        <span class="acceso-texto">
+          <span class="acceso-nombre">{{ op.titulo }}</span>
+          <span class="acceso-grupo">{{ grupo.titulo }}{{ soloConsulta(op.escribir) ? ' · solo consulta' : '' }}</span>
+        </span>
+      </a>
+    </ng-container>
+  </div>
+</ng-container>

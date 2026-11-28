@@ -1,4 +1,5 @@
-<h1 class="h4 mb-3">Registro de Clientes</h1>
+<app-encabezado seccion="Ventas" titulo="Clientes" icono="group" [total]="TUser.length"
+  etiqueta="clientes registrados"></app-encabezado>
 
 <div class="card mb-4" *ngIf="puedeEscribir">
   <div class="card-body">
@@ -49,39 +50,41 @@
   </div>
 </div>
 
-<app-barra-tabla [(filtro)]="filterPost" titulo="Clientes"></app-barra-tabla>
+<section class="tarjeta">
+  <app-barra-tabla [(filtro)]="filterPost" titulo="Clientes"></app-barra-tabla>
 
-<div class="table-responsive">
-  <table class="table table-bordered table-hover" id="tabla">
-    <thead>
-      <tr>
-        <th>DNI</th>
-        <th>NOMBRE</th>
-        <th>APELLIDO</th>
-        <th>TELÉFONO</th>
-        <th>CORREO</th>
-        <th>DIRECCIÓN</th>
-        <th>FECHA NACIMIENTO</th>
-        <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
-      </tr>
-    </thead>
-    <tbody *ngIf="TUser | filtro: filterPost as filtrados">
-      <tr *ngFor="let User of filtrados">
-        <td>{{ User.dni_cliente }}</td>
-        <td>{{ User.nombre }}</td>
-        <td>{{ User.apellido }}</td>
-        <td>{{ User.telefono }}</td>
-        <td>{{ User.email }}</td>
-        <td>{{ User.direccion }}</td>
-        <td class="text-nowrap">{{ User.fecha_nacimiento }}</td>
-        <td *ngIf="puedeEscribir" class="text-nowrap no-export">
-          <button class="btn btn-success btn-sm me-1" [routerLink]="['/clientes/edit', User.dni_cliente]">Actualizar</button>
-          <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.dni_cliente, User.nombre)">Eliminar</button>
-        </td>
-      </tr>
-      <tr *ngIf="filtrados.length === 0">
-        <td colspan="8" class="text-center text-muted">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
+  <div class="table-responsive">
+    <table class="table table-hover" id="tabla">
+      <thead>
+        <tr>
+          <th>DNI</th>
+          <th>NOMBRE</th>
+          <th>APELLIDO</th>
+          <th>TELÉFONO</th>
+          <th>CORREO</th>
+          <th>DIRECCIÓN</th>
+          <th>FECHA NACIMIENTO</th>
+          <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
+        </tr>
+      </thead>
+      <tbody *ngIf="TUser | filtro: filterPost as filtrados">
+        <tr *ngFor="let User of filtrados">
+          <td>{{ User.dni_cliente }}</td>
+          <td>{{ User.nombre }}</td>
+          <td>{{ User.apellido }}</td>
+          <td>{{ User.telefono }}</td>
+          <td>{{ User.email }}</td>
+          <td>{{ User.direccion }}</td>
+          <td class="text-nowrap">{{ User.fecha_nacimiento }}</td>
+          <td *ngIf="puedeEscribir" class="text-nowrap no-export">
+            <button class="btn btn-success btn-sm me-1" [routerLink]="['/clientes/edit', User.dni_cliente]">Actualizar</button>
+            <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.dni_cliente, User.nombre)">Eliminar</button>
+          </td>
+        </tr>
+        <tr *ngIf="filtrados.length === 0">
+          <td colspan="8" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

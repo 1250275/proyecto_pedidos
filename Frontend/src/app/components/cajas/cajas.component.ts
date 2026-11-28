@@ -13,10 +13,8 @@ import { AuthService } from '../../Services/auth.service';
 export class CajasComponent implements OnInit {
   TUser: any = [];
   filterPost = '';
-  user: caja = {
-    id_caja: null,
-    monto_dinero: null,
-  };
+  user: caja = this.nuevaCaja();
+  Empleadolist: any = [];
   puedeEscribir = false;
   esAdmin = false;
 
@@ -25,7 +23,12 @@ export class CajasComponent implements OnInit {
   ngOnInit(): void {
     this.puedeEscribir = this.auth.puedeEscribir('/cajas');
     this.esAdmin = this.auth.esAdmin;
+    this.Data.getDropListEmpleados().subscribe((data: any) => (this.Empleadolist = data));
     this.getUser();
+  }
+
+  nuevaCaja(): caja {
+    return { id_caja: null, monto_dinero: null, id_empleado: null };
   }
 
   getUser() {
@@ -35,13 +38,21 @@ export class CajasComponent implements OnInit {
     });
   }
 
+  tieneCaja(idEmpleado: number): boolean {
+    return this.TUser.some((c: any) => c.id_empleado === idEmpleado);
+  }
+
+  get sinAsignar(): number {
+    return this.TUser.filter((c: any) => !c.id_empleado).length;
+  }
+
   AgregarValor(f: NgForm) {
     if (f.invalid) return;
-    delete this.user.id_caja;
-    this.Data.save(this.user, '/drawers').subscribe({
+    const nueva = { monto_dinero: this.user.monto_dinero, id_empleado: this.user.id_empleado };
+    this.Data.save(nueva, '/drawers').subscribe({
       next: () => {
         alert('Registro Almacenado');
-        f.resetForm();
+        f.resetForm(this.nuevaCaja());
         this.getUser();
       },
       error: (err) => alert(err),

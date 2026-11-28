@@ -9,7 +9,9 @@ const VALID_STATUSES = ['activo', 'inactivo', 'bloqueado'];
 // Nunca se devuelve contrasena_hash
 const selectUsers =
     "select u.id_usuario, u.id_empleado, concat(e.nombre, ' ', e.apellidos) as nombre_empleado, " +
-    "u.nombre_usuario, u.rol, u.estado, u.intentos_fallidos, u.ultimo_acceso, u.fecha_creacion " +
+    "u.nombre_usuario, u.rol, u.estado, u.intentos_fallidos, u.bloqueado_hasta, " +
+    "cast(greatest(coalesce(ceil(timestampdiff(second, now(), u.bloqueado_hasta) / 60), 0), 0) as unsigned) as minutos_bloqueo, " +
+    "u.ultimo_acceso, u.fecha_creacion " +
     "from usuarios u join empleado e on e.id_empleado = u.id_empleado";
 
 const INVALID_ROLE = { message: "rol inválido. Valores permitidos: " + VALID_ROLES.join(', ') };
@@ -63,6 +65,24 @@ controller.save = (req, res) => {
     });
 };
 
+// Desbloquear: quita el bloqueo temporal o manual y reinicia los intentos fallidos
+controller.unlock = (req, res) => {
+    const { id } = req.params;
+    req.getConnection((error, conn) => {
+        if (error) return res.status(500).json(error);
+        conn.query(
+            "update usuarios set intentos_fallidos = 0, bloqueado_hasta = null, " +
+            "estado = if(estado = 'bloqueado', 'activo', estado) where id_usuario = ?",
+            [id],
+            (err, result) => {
+                if (err) return res.status(500).json(err);
+                if (result.affectedRows === 0) return res.status(404).json({ message: "Registro no encontrado" });
+                res.json({ message: "Usuario desbloqueado" });
+            }
+        );
+    });
+};
+
 // Actualizar un registro (solo nombre_usuario, rol y estado; la contraseña tiene su propio endpoint)
 controller.update = (req, res) => {
     const { id } = req.params;
@@ -78,7 +98,10 @@ controller.update = (req, res) => {
         if (!VALID_STATUSES.includes(estado)) return res.status(400).json(INVALID_STATUS);
         newUser.estado = estado;
         // reactivar (o desbloquear) reinicia los intentos fallidos
-        if (estado === 'activo') newUser.intentos_fallidos = 0;
+        if (estado === 'activo') {
+            newUser.intentos_fallidos = 0;
+            newUser.bloqueado_hasta = null;
+        }
     }
     if (Object.keys(newUser).length === 0) {
         return res.status(400).json({ message: "Debe enviar al menos uno de: nombre_usuario, rol, estado" });

@@ -11,17 +11,7 @@ USE bd_tienda;
 SET NAMES utf8mb4;
 
 -- ---------------------------------------------------------------------
--- 1. CAJA (caja registradora)
--- ---------------------------------------------------------------------
-CREATE TABLE caja (
-    id_caja       INT UNSIGNED    NOT NULL AUTO_INCREMENT,
-    monto_dinero    DECIMAL(12,2)   NOT NULL DEFAULT 0.00,
-    CONSTRAINT pk_caja PRIMARY KEY (id_caja),
-    CONSTRAINT chk_caja_monto CHECK (monto_dinero >= 0)
-) ENGINE = InnoDB;
-
--- ---------------------------------------------------------------------
--- 2. EMPLEADO
+-- 1. EMPLEADO
 -- ---------------------------------------------------------------------
 CREATE TABLE empleado (
     id_empleado         INT UNSIGNED    NOT NULL AUTO_INCREMENT,
@@ -37,6 +27,22 @@ CREATE TABLE empleado (
     CONSTRAINT uq_empleado_email UNIQUE (email),
     CONSTRAINT chk_empleado_email  CHECK (email LIKE '%_@_%._%'),
     CONSTRAINT chk_empleado_fechas CHECK (fecha_ingreso > fecha_nacimiento)
+) ENGINE = InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 2. CAJA (caja registradora)   (Empleado 1 ── 1 Caja)
+--    Cada caja se asigna a un empleado; el cajero solo vende en la suya
+-- ---------------------------------------------------------------------
+CREATE TABLE caja (
+    id_caja         INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    monto_dinero    DECIMAL(12,2)   NOT NULL DEFAULT 0.00,
+    id_empleado     INT UNSIGNED    NULL,
+    CONSTRAINT pk_caja PRIMARY KEY (id_caja),
+    CONSTRAINT uq_caja_empleado UNIQUE (id_empleado),
+    CONSTRAINT chk_caja_monto CHECK (monto_dinero >= 0),
+    CONSTRAINT fk_caja_empleado FOREIGN KEY (id_empleado)
+        REFERENCES empleado (id_empleado)
+        ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE = InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -190,6 +196,7 @@ CREATE TABLE usuarios (
     rol                 ENUM('Administrador','Cajero','Bodeguero') NOT NULL,
     estado              ENUM('activo','inactivo','bloqueado')      NOT NULL DEFAULT 'activo',
     intentos_fallidos   TINYINT UNSIGNED    NOT NULL DEFAULT 0,
+    bloqueado_hasta     DATETIME            NULL,       -- bloqueo temporal por intentos fallidos
     ultimo_acceso       DATETIME            NULL,
     fecha_creacion      DATETIME            NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT pk_usuarios PRIMARY KEY (id_usuario),

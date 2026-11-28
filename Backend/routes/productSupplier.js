@@ -9,8 +9,8 @@ const ROLES = require('../constants/roles');
 // Todas las rutas requieren sesión iniciada
 router.use(authenticate);
 
-// Roles que pueden insertar y actualizar (eliminar es solo para el administrador)
-const canWrite = authorize(ROLES.ADMIN, ROLES.WAREHOUSE);
+// Solo el administrador modifica el inventario; los demás roles solo consultan
+const canWrite = authorize(ROLES.ADMIN);
 const canDelete = authorize(ROLES.ADMIN);
 
 // Rutas de la tabla detalle_proveedores (llave compuesta: id_producto, id_proveedor)

@@ -24,18 +24,6 @@ controller.edit = (req, res) => {
     });
 };
 
-// Insertar un registro
-controller.save = (req, res) => {
-    const data = req.body;
-    req.getConnection((error, conn) => {
-        if (error) return res.status(500).json(error);
-        conn.query('insert into comprobante set ?', [data], (err, result) => {
-            if (err) return res.status(500).json(err);
-            res.json({ message: "Registro Guardado", id: data.codigo_comprobante });
-        });
-    });
-};
-
 // Actualizar un registro
 controller.update = (req, res) => {
     const { id } = req.params;

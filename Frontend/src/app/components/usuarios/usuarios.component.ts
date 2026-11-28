@@ -20,6 +20,7 @@ export class UsuariosComponent implements OnInit {
   Rollist: string[] = [];
   estados = ESTADOS_USUARIO;
   idActual: number | null = null;
+  maxIntentos = 5;
 
   constructor(private Data: DataService, private auth: AuthService) {}
 
@@ -57,6 +58,21 @@ export class UsuariosComponent implements OnInit {
       next: () => {
         alert('Registro Almacenado');
         f.resetForm(this.nuevoUsuario());
+        this.getUser();
+      },
+      error: (err) => alert(err),
+    });
+  }
+
+  necesitaDesbloqueo(u: any): boolean {
+    return u.estado === 'bloqueado' || u.minutos_bloqueo > 0 || u.intentos_fallidos > 0;
+  }
+
+  Desbloquear(u: any) {
+    if (!confirm('¿Desea desbloquear al usuario ' + u.nombre_usuario + ' y reiniciar sus intentos fallidos?')) return;
+    this.Data.save({}, '/users/' + u.id_usuario + '/unlock').subscribe({
+      next: () => {
+        alert('Usuario desbloqueado');
         this.getUser();
       },
       error: (err) => alert(err),

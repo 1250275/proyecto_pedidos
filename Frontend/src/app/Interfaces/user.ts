@@ -7,6 +7,7 @@ export interface UsuarioSesion {
   id_empleado?: number;
   nombre?: string;
   apellidos?: string;
+  id_caja?: number | null;
 }
 
 export interface Login {
@@ -17,6 +18,8 @@ export interface Login {
 export interface caja {
   id_caja?: number | null;
   monto_dinero?: number | null;
+  id_empleado?: number | null;
+  nombre_empleado?: string | null;
 }
 
 export interface empleado {
@@ -104,6 +107,8 @@ export interface usuario {
   rol?: string | null;
   estado?: string | null;
   intentos_fallidos?: number | null;
+  bloqueado_hasta?: string | null;
+  minutos_bloqueo?: number | null;
   ultimo_acceso?: string | null;
   fecha_creacion?: string | null;
 }

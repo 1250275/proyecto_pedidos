@@ -16,5 +16,6 @@ router.delete('/:id', userController.delete);                  // eliminar por i
 router.get('/:id', userController.edit);                       // obtener por id
 router.post('/:id', userController.update);                    // actualizar por id
 router.post('/:id/password', userController.resetPassword);    // restablecer contraseña
+router.post('/:id/unlock', userController.unlock);            // desbloquear
 
 module.exports = router;

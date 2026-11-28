@@ -1,4 +1,4 @@
-<h1 class="h4 mb-3">Actualizar Caja No. {{ user.id_caja }}</h1>
+<app-encabezado titulo="Actualizar Caja No. {{ user.id_caja }}" volver="/cajas"></app-encabezado>
 
 <div class="card">
   <div class="card-body">
@@ -9,6 +9,16 @@
           <input type="number" id="monto_dinero" [(ngModel)]="user.monto_dinero" name="monto_dinero"
             class="form-control" min="0" step="0.01" required />
           <div class="invalid-feedback">Digite un monto mayor o igual a 0</div>
+        </div>
+        <div class="col-md-5 form-group">
+          <label for="id_empleado" class="form-label">Empleado asignado</label>
+          <select id="id_empleado" class="form-select" [(ngModel)]="user.id_empleado" name="id_empleado">
+            <option [ngValue]="null">Sin asignar</option>
+            <option *ngFor="let e of Empleadolist" [ngValue]="e.id_empleado" [disabled]="cajaDe(e.id_empleado)">
+              {{ e.nombre }} {{ e.apellidos }} ({{ e.cargo }}){{ cajaDe(e.id_empleado) ? ' - ya tiene la caja ' + cajaDe(e.id_empleado) : '' }}
+            </option>
+          </select>
+          <div class="form-text">El cajero asignado solo podrá registrar ventas en esta caja.</div>
         </div>
       </div>
       <button type="submit" class="btn btn-success mt-3 me-2">Actualizar</button>

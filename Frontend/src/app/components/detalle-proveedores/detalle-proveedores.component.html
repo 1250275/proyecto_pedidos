@@ -1,4 +1,5 @@
-<h1 class="h4 mb-3">Detalle de Proveedores</h1>
+<app-encabezado seccion="Inventario" titulo="Precios de proveedores" icono="sell" [total]="TUser.length"
+  etiqueta="precios registrados"></app-encabezado>
 
 <div class="card mb-4" *ngIf="puedeEscribir">
   <div class="card-body">
@@ -32,31 +33,33 @@
   </div>
 </div>
 
-<app-barra-tabla [(filtro)]="filterPost" titulo="Detalle de proveedores"></app-barra-tabla>
+<section class="tarjeta">
+  <app-barra-tabla [(filtro)]="filterPost" titulo="Detalle de proveedores"></app-barra-tabla>
 
-<div class="table-responsive">
-  <table class="table table-bordered table-hover" id="tabla">
-    <thead>
-      <tr>
-        <th>PRODUCTO</th>
-        <th>PROVEEDOR</th>
-        <th>PRECIO DEL PROVEEDOR</th>
-        <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
-      </tr>
-    </thead>
-    <tbody *ngIf="TUser | filtro: filterPost : textoBusqueda as filtrados">
-      <tr *ngFor="let User of filtrados">
-        <td>{{ nombreProducto(User.id_producto) }}</td>
-        <td>{{ nombreProveedor(User.id_proveedor) }}</td>
-        <td>L {{ User.precio_proveedor | number: '1.2-2' }}</td>
-        <td *ngIf="puedeEscribir" class="text-nowrap no-export">
-          <button class="btn btn-success btn-sm me-1" [routerLink]="['/detalle-proveedores/edit', User.id_producto, User.id_proveedor]">Actualizar</button>
-          <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.id_producto, User.id_proveedor)">Eliminar</button>
-        </td>
-      </tr>
-      <tr *ngIf="filtrados.length === 0">
-        <td colspan="4" class="text-center text-muted">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
+  <div class="table-responsive">
+    <table class="table table-hover" id="tabla">
+      <thead>
+        <tr>
+          <th>PRODUCTO</th>
+          <th>PROVEEDOR</th>
+          <th>PRECIO DEL PROVEEDOR</th>
+          <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
+        </tr>
+      </thead>
+      <tbody *ngIf="TUser | filtro: filterPost : textoBusqueda as filtrados">
+        <tr *ngFor="let User of filtrados">
+          <td>{{ nombreProducto(User.id_producto) }}</td>
+          <td>{{ nombreProveedor(User.id_proveedor) }}</td>
+          <td>L {{ User.precio_proveedor | number: '1.2-2' }}</td>
+          <td *ngIf="puedeEscribir" class="text-nowrap no-export">
+            <button class="btn btn-success btn-sm me-1" [routerLink]="['/detalle-proveedores/edit', User.id_producto, User.id_proveedor]">Actualizar</button>
+            <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.id_producto, User.id_proveedor)">Eliminar</button>
+          </td>
+        </tr>
+        <tr *ngIf="filtrados.length === 0">
+          <td colspan="4" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

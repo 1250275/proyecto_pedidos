@@ -26,40 +26,39 @@ import { UsuariosComponent } from './components/usuarios/usuarios.component';
 import { UsuariosEditComponent } from './components/usuarios-edit/usuarios-edit.component';
 import { NuevaVentaComponent } from './components/nueva-venta/nueva-venta.component';
 import { authGuard, loginGuard } from './guards/auth.guard';
-import { ROLES } from './constants/roles';
+import { rolesEscribir, rolesVer } from './constants/roles';
 
-const soloAdmin = [ROLES.ADMIN];
-const adminCajero = [ROLES.ADMIN, ROLES.CASHIER];
-const adminBodega = [ROLES.ADMIN, ROLES.WAREHOUSE];
+const ver = (ruta: string) => ({ canActivate: [authGuard], data: rolesVer(ruta) });
+const escribir = (ruta: string) => ({ canActivate: [authGuard], data: rolesEscribir(ruta) });
 
 const routes: Routes = [
   { path: 'login', component: LoginComponent, canActivate: [loginGuard] },
   { path: 'inicio', component: InicioComponent, canActivate: [authGuard] },
 
-  { path: 'cajas', component: CajasComponent, canActivate: [authGuard] },
-  { path: 'cajas/edit/:id', component: CajasEditComponent, canActivate: [authGuard], data: { roles: soloAdmin } },
-  { path: 'empleados', component: EmpleadosComponent, canActivate: [authGuard] },
-  { path: 'empleados/edit/:id', component: EmpleadosEditComponent, canActivate: [authGuard], data: { roles: soloAdmin } },
-  { path: 'clientes', component: ClientesComponent, canActivate: [authGuard] },
-  { path: 'clientes/edit/:id', component: ClientesEditComponent, canActivate: [authGuard], data: { roles: adminCajero } },
-  { path: 'productos', component: ProductosComponent, canActivate: [authGuard] },
-  { path: 'productos/edit/:id', component: ProductosEditComponent, canActivate: [authGuard], data: { roles: adminBodega } },
-  { path: 'proveedores', component: ProveedoresComponent, canActivate: [authGuard] },
-  { path: 'proveedores/edit/:id', component: ProveedoresEditComponent, canActivate: [authGuard], data: { roles: adminBodega } },
+  { path: 'cajas', component: CajasComponent, ...ver('/cajas') },
+  { path: 'cajas/edit/:id', component: CajasEditComponent, ...escribir('/cajas') },
+  { path: 'empleados', component: EmpleadosComponent, ...ver('/empleados') },
+  { path: 'empleados/edit/:id', component: EmpleadosEditComponent, ...escribir('/empleados') },
+  { path: 'clientes', component: ClientesComponent, ...ver('/clientes') },
+  { path: 'clientes/edit/:id', component: ClientesEditComponent, ...escribir('/clientes') },
+  { path: 'productos', component: ProductosComponent, ...ver('/productos') },
+  { path: 'productos/edit/:id', component: ProductosEditComponent, ...escribir('/productos') },
+  { path: 'proveedores', component: ProveedoresComponent, ...ver('/proveedores') },
+  { path: 'proveedores/edit/:id', component: ProveedoresEditComponent, ...escribir('/proveedores') },
 
-  { path: 'nueva-venta', component: NuevaVentaComponent, canActivate: [authGuard], data: { roles: adminCajero } },
-  { path: 'pedidos', component: PedidosComponent, canActivate: [authGuard] },
-  { path: 'pedidos/edit/:id', component: PedidosEditComponent, canActivate: [authGuard], data: { roles: adminCajero } },
-  { path: 'detalle-pedidos', component: DetallePedidosComponent, canActivate: [authGuard] },
-  { path: 'detalle-pedidos/edit/:pedido/:producto', component: DetallePedidosEditComponent, canActivate: [authGuard], data: { roles: adminCajero } },
-  { path: 'comprobantes', component: ComprobantesComponent, canActivate: [authGuard] },
-  { path: 'comprobantes/edit/:id', component: ComprobantesEditComponent, canActivate: [authGuard], data: { roles: adminCajero } },
-  { path: 'reclamos', component: ReclamosComponent, canActivate: [authGuard] },
-  { path: 'reclamos/edit/:id', component: ReclamosEditComponent, canActivate: [authGuard], data: { roles: adminCajero } },
-  { path: 'detalle-proveedores', component: DetalleProveedoresComponent, canActivate: [authGuard] },
-  { path: 'detalle-proveedores/edit/:producto/:proveedor', component: DetalleProveedoresEditComponent, canActivate: [authGuard], data: { roles: adminBodega } },
-  { path: 'usuarios', component: UsuariosComponent, canActivate: [authGuard], data: { roles: soloAdmin } },
-  { path: 'usuarios/edit/:id', component: UsuariosEditComponent, canActivate: [authGuard], data: { roles: soloAdmin } },
+  { path: 'nueva-venta', component: NuevaVentaComponent, ...ver('/nueva-venta') },
+  { path: 'pedidos', component: PedidosComponent, ...ver('/pedidos') },
+  { path: 'pedidos/edit/:id', component: PedidosEditComponent, ...escribir('/pedidos') },
+  { path: 'detalle-pedidos', component: DetallePedidosComponent, ...ver('/detalle-pedidos') },
+  { path: 'detalle-pedidos/edit/:pedido/:producto', component: DetallePedidosEditComponent, ...escribir('/detalle-pedidos') },
+  { path: 'comprobantes', component: ComprobantesComponent, ...ver('/comprobantes') },
+  { path: 'comprobantes/edit/:id', component: ComprobantesEditComponent, ...escribir('/comprobantes') },
+  { path: 'reclamos', component: ReclamosComponent, ...ver('/reclamos') },
+  { path: 'reclamos/edit/:id', component: ReclamosEditComponent, ...escribir('/reclamos') },
+  { path: 'detalle-proveedores', component: DetalleProveedoresComponent, ...ver('/detalle-proveedores') },
+  { path: 'detalle-proveedores/edit/:producto/:proveedor', component: DetalleProveedoresEditComponent, ...escribir('/detalle-proveedores') },
+  { path: 'usuarios', component: UsuariosComponent, ...ver('/usuarios') },
+  { path: 'usuarios/edit/:id', component: UsuariosEditComponent, ...escribir('/usuarios') },
 
   { path: '', redirectTo: 'inicio', pathMatch: 'full' },
   { path: '**', redirectTo: 'inicio' },

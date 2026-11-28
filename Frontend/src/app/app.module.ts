@@ -42,6 +42,7 @@ import { UsuariosEditComponent } from './components/usuarios-edit/usuarios-edit.
 import { FiltroPipe } from './pipes/filtro.pipe';
 import { BarraTablaComponent } from './components/barra-tabla/barra-tabla.component';
 import { NuevaVentaComponent } from './components/nueva-venta/nueva-venta.component';
+import { EncabezadoComponent } from './components/encabezado/encabezado.component';
 
 @NgModule({
   declarations: [
@@ -74,6 +75,7 @@ import { NuevaVentaComponent } from './components/nueva-venta/nueva-venta.compon
     FiltroPipe,
     BarraTablaComponent,
     NuevaVentaComponent,
+    EncabezadoComponent,
   ],
   imports: [
     BrowserModule,

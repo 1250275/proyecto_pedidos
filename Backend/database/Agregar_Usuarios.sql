@@ -19,6 +19,7 @@ CREATE TABLE usuarios (
     rol                 ENUM('Administrador','Cajero','Bodeguero') NOT NULL,
     estado              ENUM('activo','inactivo','bloqueado')      NOT NULL DEFAULT 'activo',
     intentos_fallidos   TINYINT UNSIGNED    NOT NULL DEFAULT 0,
+    bloqueado_hasta     DATETIME            NULL,       -- bloqueo temporal por intentos fallidos
     ultimo_acceso       DATETIME            NULL,
     fecha_creacion      DATETIME            NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT pk_usuarios PRIMARY KEY (id_usuario),

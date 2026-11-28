@@ -1,4 +1,5 @@
-<h1 class="h4 mb-3">Registro de Empleados</h1>
+<app-encabezado seccion="Administración" titulo="Empleados" icono="badge" [total]="TUser.length"
+  etiqueta="empleados"></app-encabezado>
 
 <div class="card mb-4" *ngIf="puedeEscribir">
   <div class="card-body">
@@ -52,41 +53,43 @@
   </div>
 </div>
 
-<app-barra-tabla [(filtro)]="filterPost" titulo="Empleados"></app-barra-tabla>
+<section class="tarjeta">
+  <app-barra-tabla [(filtro)]="filterPost" titulo="Empleados"></app-barra-tabla>
 
-<div class="table-responsive">
-  <table class="table table-bordered table-hover" id="tabla">
-    <thead>
-      <tr>
-        <th>NO</th>
-        <th>NOMBRE</th>
-        <th>APELLIDOS</th>
-        <th>DNI</th>
-        <th>CORREO</th>
-        <th>CARGO</th>
-        <th>FECHA INGRESO</th>
-        <th>FECHA NACIMIENTO</th>
-        <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
-      </tr>
-    </thead>
-    <tbody *ngIf="TUser | filtro: filterPost as filtrados">
-      <tr *ngFor="let User of filtrados">
-        <td>{{ User.id_empleado }}</td>
-        <td>{{ User.nombre }}</td>
-        <td>{{ User.apellidos }}</td>
-        <td>{{ User.dni }}</td>
-        <td>{{ User.email }}</td>
-        <td>{{ User.cargo }}</td>
-        <td class="text-nowrap">{{ User.fecha_ingreso }}</td>
-        <td class="text-nowrap">{{ User.fecha_nacimiento }}</td>
-        <td *ngIf="puedeEscribir" class="text-nowrap no-export">
-          <button class="btn btn-success btn-sm me-1" [routerLink]="['/empleados/edit', User.id_empleado]">Actualizar</button>
-          <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.id_empleado, User.nombre)">Eliminar</button>
-        </td>
-      </tr>
-      <tr *ngIf="filtrados.length === 0">
-        <td colspan="9" class="text-center text-muted">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
+  <div class="table-responsive">
+    <table class="table table-hover" id="tabla">
+      <thead>
+        <tr>
+          <th>NO</th>
+          <th>NOMBRE</th>
+          <th>APELLIDOS</th>
+          <th>DNI</th>
+          <th>CORREO</th>
+          <th>CARGO</th>
+          <th>FECHA INGRESO</th>
+          <th>FECHA NACIMIENTO</th>
+          <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
+        </tr>
+      </thead>
+      <tbody *ngIf="TUser | filtro: filterPost as filtrados">
+        <tr *ngFor="let User of filtrados">
+          <td>{{ User.id_empleado }}</td>
+          <td>{{ User.nombre }}</td>
+          <td>{{ User.apellidos }}</td>
+          <td>{{ User.dni }}</td>
+          <td>{{ User.email }}</td>
+          <td>{{ User.cargo }}</td>
+          <td class="text-nowrap">{{ User.fecha_ingreso }}</td>
+          <td class="text-nowrap">{{ User.fecha_nacimiento }}</td>
+          <td *ngIf="puedeEscribir" class="text-nowrap no-export">
+            <button class="btn btn-success btn-sm me-1" [routerLink]="['/empleados/edit', User.id_empleado]">Actualizar</button>
+            <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.id_empleado, User.nombre)">Eliminar</button>
+          </td>
+        </tr>
+        <tr *ngIf="filtrados.length === 0">
+          <td colspan="9" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

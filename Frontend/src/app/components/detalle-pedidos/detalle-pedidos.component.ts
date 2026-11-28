@@ -17,6 +17,9 @@ export class DetallePedidosComponent implements OnInit {
   user: detalle_pedido = {};
   Pedidolist: any = [];
   Productolist: any = [];
+  Clientelist: any = [];
+  Empleadolist: any = [];
+  Comprobantelist: any = [];
   filtroPedido: number | null = null;
   puedeEscribir = false;
   esAdmin = false;
@@ -36,7 +39,32 @@ export class DetallePedidosComponent implements OnInit {
     this.user = this.nuevoDetalle();
     this.getDropListPedidos();
     this.Data.getDropListProductos().subscribe((data: any) => (this.Productolist = data));
+    this.Data.getDropListClientes().subscribe((data: any) => (this.Clientelist = data));
+    this.Data.getDropListEmpleados().subscribe((data: any) => (this.Empleadolist = data));
+    this.Data.getAll('/receipts').subscribe((data: any) => (this.Comprobantelist = data));
     this.getUser();
+  }
+
+  get pedidoActual() {
+    return this.Pedidolist.find((p: any) => p.id_pedido === this.filtroPedido);
+  }
+
+  get comprobanteActual(): string {
+    return this.Comprobantelist.find((c: any) => c.id_pedido === this.filtroPedido)?.codigo_comprobante ?? 'Sin comprobante';
+  }
+
+  get clienteActual(): string {
+    const c = this.Clientelist.find((x: any) => x.dni_cliente === this.pedidoActual?.dni_cliente);
+    return c ? c.nombre + ' ' + c.apellido : this.pedidoActual?.dni_cliente ?? '';
+  }
+
+  get empleadoActual(): string {
+    const e = this.Empleadolist.find((x: any) => x.id_empleado === this.pedidoActual?.id_empleado);
+    return e ? e.nombre + ' ' + e.apellidos : '';
+  }
+
+  get unidadesPedido(): number {
+    return this.detallesFiltrados.reduce((s: number, d: any) => s + d.cantidad, 0);
   }
 
   nuevoDetalle(): detalle_pedido {

@@ -13,10 +13,9 @@ export class NavegacionComponent implements OnInit {
   colapsado = false;
   abiertos: Record<string, boolean> = {};
   grupos: GrupoMenu[] = [];
-
-  // Íconos de Material por título de grupo (ajusta los títulos a los tuyos)
   private iconos: Record<string, string> = {
     'Ventas': 'point_of_sale',
+    'Inventario': 'inventory_2',
     'Pedidos': 'shopping_cart',
     'Comprobantes': 'receipt_long',
     'Reclamos': 'report_problem',
