@@ -9,15 +9,12 @@ const ROLES = require('../constants/roles');
 // Todas las rutas requieren sesión iniciada
 router.use(authenticate);
 
-// Roles que pueden insertar y actualizar (eliminar es solo para el administrador)
-const canWrite = authorize(ROLES.ADMIN, ROLES.CASHIER);
-const canDelete = authorize(ROLES.ADMIN);
+// Los pedidos solo se crean con una venta y no se editan ni se eliminan (se anula su comprobante)
+const canSell = authorize(ROLES.ADMIN, ROLES.CASHIER);
 
 // Rutas de la tabla pedido
-router.get('/', orderController.list);                       // listar todos (todos los roles)
-router.post('/checkout', canWrite, orderController.checkout); // registrar una venta desde el carrito (antes de /:id)
-router.delete('/:id', canDelete, orderController.delete);    // eliminar por id
-router.get('/:id', orderController.edit);                    // obtener por id (todos los roles)
-router.post('/:id', canWrite, orderController.update);       // actualizar por id
+router.get('/', orderController.list);                        // listar todos (todos los roles)
+router.post('/checkout', canSell, orderController.checkout);  // registrar una venta desde el carrito
+router.get('/:id', orderController.edit);                     // obtener por id (todos los roles)
 
 module.exports = router;

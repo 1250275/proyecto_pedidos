@@ -22,6 +22,7 @@ export class InicioComponent implements OnInit {
   grupos: GrupoMenu[] = [];
   verVentas = false;
   verInventario = false;
+  verCompras = false;
   puedeVender = false;
   esAdmin = false;
   cargando = true;
@@ -41,6 +42,8 @@ export class InicioComponent implements OnInit {
   valorInventario = 0;
   stockBajo: any[] = [];
   dineroCajas = 0;
+  comprasPendientes = 0;
+  montoPorRecibir = 0;
 
   private clientes: any[] = [];
 
@@ -50,6 +53,7 @@ export class InicioComponent implements OnInit {
     this.grupos = this.auth.menuPermitido();
     this.verVentas = this.auth.tieneRol(rolesVer('/pedidos').roles);
     this.verInventario = this.auth.tieneRol(rolesVer('/productos').roles);
+    this.verCompras = this.auth.tieneRol(rolesVer('/ordenes-compra').roles);
     this.puedeVender = this.auth.tieneRol(rolesVer('/nueva-venta').roles);
     this.esAdmin = this.auth.esAdmin;
 
@@ -62,7 +66,11 @@ export class InicioComponent implements OnInit {
       productos: pedir('/products', true),
       clientes: pedir('/customers', this.verVentas),
       cajas: pedir('/drawers', this.esAdmin),
+      compras: pedir('/purchase-orders', this.verCompras),
     }).subscribe((r) => {
+      const pendientes = r.compras.filter((o: any) => o.estado === 'pendiente');
+      this.comprasPendientes = pendientes.length;
+      this.montoPorRecibir = pendientes.reduce((s: number, o: any) => s + Number(o.total), 0);
       this.clientes = r.clientes;
       this.calcularVentas(r.pedidos, r.detalles, r.productos);
       this.calcularInventario(r.productos);
@@ -76,7 +84,10 @@ export class InicioComponent implements OnInit {
     return d.toISOString().slice(0, 10);
   }
 
-  private calcularVentas(pedidos: any[], detalles: any[], productos: any[]) {
+  private calcularVentas(todos: any[], detallesTodos: any[], productos: any[]) {
+    const pedidos = todos.filter((p) => p.estado !== 'anulado');
+    const vigentes = new Set(pedidos.map((p) => p.id_pedido));
+    const detalles = detallesTodos.filter((d) => vigentes.has(d.id_pedido));
     const hoy = this.clave(new Date());
     const mes = hoy.slice(0, 7);
     const porDia = new Map<string, { total: number; pedidos: number }>();
@@ -179,6 +190,7 @@ export class InicioComponent implements OnInit {
     'Empleados': 'badge',
     'Cajas': 'point_of_sale',
     'Usuarios': 'manage_accounts',
+    'Órdenes de compra': 'assignment',
   };
 
   icono(titulo: string): string {

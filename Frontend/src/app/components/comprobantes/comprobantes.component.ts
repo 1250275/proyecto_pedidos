@@ -14,14 +14,12 @@ export class ComprobantesComponent implements OnInit {
   filterPost = '';
   Pedidolist: any = [];
   Clientelist: any = [];
-  puedeEscribir = false;
-  esAdmin = false;
+  puedeAnular = false;
 
   constructor(private Data: DataService, private auth: AuthService, private router: Router) {}
 
   ngOnInit(): void {
-    this.puedeEscribir = this.auth.puedeEscribir('/comprobantes');
-    this.esAdmin = this.auth.esAdmin;
+    this.puedeAnular = this.auth.puedeEscribir('/comprobantes');
     this.Data.getDropListPedidos().subscribe((data: any) => (this.Pedidolist = data));
     this.Data.getDropListClientes().subscribe((data: any) => (this.Clientelist = data));
     this.getUser();
@@ -32,6 +30,10 @@ export class ComprobantesComponent implements OnInit {
       next: (res) => (this.TUser = res),
       error: (err) => console.error(err),
     });
+  }
+
+  get emitidos(): number {
+    return this.TUser.filter((c: any) => c.estado !== 'anulado').length;
   }
 
   pedido(id: number) {
@@ -45,18 +47,28 @@ export class ComprobantesComponent implements OnInit {
   }
 
   textoBusqueda = (c: any) =>
-    [c.codigo_comprobante, c.id_pedido, this.pedido(c.id_pedido)?.fecha_hora, this.nombreCliente(c.id_pedido)].join(' ');
+    [c.codigo_comprobante, c.id_pedido, this.pedido(c.id_pedido)?.fecha_hora, this.nombreCliente(c.id_pedido), c.estado].join(' ');
 
   VerDetalle(id: number) {
     this.router.navigate(['/detalle-pedidos'], { queryParams: { pedido: id } });
   }
 
-  EliminarData(codigo: string, event: Event) {
+  Anular(codigo: string, event: Event) {
     event.stopPropagation();
-    if (!confirm('¿Desea eliminar el comprobante ' + codigo + '?')) return;
-    this.Data.delete(codigo, '/receipts').subscribe({
-      next: () => {
-        alert('Registro Eliminado');
+    const total = this.pedido(this.TUser.find((c: any) => c.codigo_comprobante === codigo)?.id_pedido)?.total;
+    const motivo = prompt(
+      'Anular el comprobante ' + codigo + (total ? ' por L ' + Number(total).toFixed(2) : '') +
+        '.\nLos productos volverán al inventario y el total se restará de la caja.\n\nEscriba el motivo de la anulación:',
+    );
+    if (motivo === null) return;
+    if (motivo.trim().length < 5) {
+      alert('El motivo debe tener al menos 5 caracteres');
+      return;
+    }
+    this.Data.save({ motivo: motivo.trim() }, '/receipts/' + codigo + '/void').subscribe({
+      next: (res) => {
+        alert('Comprobante anulado. Se devolvieron ' + res.unidades_devueltas + ' unidades al inventario y L ' +
+          Number(res.monto_devuelto).toFixed(2) + ' salieron de la caja ' + res.id_caja + '.');
         this.getUser();
       },
       error: (err) => alert(err),

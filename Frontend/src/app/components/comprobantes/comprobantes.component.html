@@ -1,9 +1,10 @@
-<app-encabezado seccion="Ventas" titulo="Comprobantes" icono="receipt_long" [total]="TUser.length"
-  etiqueta="comprobantes emitidos"></app-encabezado>
+<app-encabezado seccion="Ventas" titulo="Comprobantes" icono="receipt_long" [total]="emitidos"
+  etiqueta="comprobantes vigentes"></app-encabezado>
 
 <p class="aviso">
   <mat-icon>info</mat-icon>
-  Los comprobantes se generan automáticamente al registrar una venta. Seleccione uno para ver el detalle de su pedido.
+  Los comprobantes se generan al registrar una venta y no se editan ni se eliminan. Si el pedido se cancela,
+  el administrador puede anular el comprobante: los productos vuelven al inventario y el total se resta de la caja.
 </p>
 
 <section class="tarjeta">
@@ -18,28 +19,33 @@
           <th>FECHA Y HORA</th>
           <th>CLIENTE</th>
           <th class="der">TOTAL</th>
+          <th>ESTADO</th>
           <th class="no-export">ACCIONES</th>
         </tr>
       </thead>
       <tbody *ngIf="TUser | filtro: filterPost : textoBusqueda as filtrados">
-        <tr *ngFor="let User of filtrados" class="fila-enlace" (click)="VerDetalle(User.id_pedido)"
-          title="Ver detalle del pedido">
+        <tr *ngFor="let User of filtrados" class="fila-enlace" [class.anulado]="User.estado === 'anulado'"
+          (click)="VerDetalle(User.id_pedido)" title="Ver detalle del pedido">
           <td class="fuerte text-nowrap">{{ User.codigo_comprobante }}</td>
           <td><span class="chip">{{ User.id_pedido }}</span></td>
           <td class="text-nowrap">{{ pedido(User.id_pedido)?.fecha_hora }}</td>
           <td>{{ nombreCliente(User.id_pedido) }}</td>
           <td class="der fuerte text-nowrap">L {{ pedido(User.id_pedido)?.total | number: '1.2-2' }}</td>
+          <td>
+            <span *ngIf="User.estado === 'anulado'; else vigente" class="badge text-bg-secondary"
+              [title]="'Anulado el ' + User.fecha_anulacion + ': ' + User.motivo_anulacion">Anulado</span>
+            <ng-template #vigente><span class="badge text-bg-success">Emitido</span></ng-template>
+          </td>
           <td class="text-nowrap no-export">
             <button class="btn btn-primary btn-sm me-1" (click)="$event.stopPropagation(); VerDetalle(User.id_pedido)">
               Ver detalle
             </button>
-            <button *ngIf="puedeEscribir" class="btn btn-success btn-sm me-1"
-              (click)="$event.stopPropagation()" [routerLink]="['/comprobantes/edit', User.codigo_comprobante]">Actualizar</button>
-            <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.codigo_comprobante, $event)">Eliminar</button>
+            <button *ngIf="puedeAnular && User.estado !== 'anulado'" class="btn btn-warning btn-sm"
+              (click)="Anular(User.codigo_comprobante, $event)">Anular</button>
           </td>
         </tr>
         <tr *ngIf="filtrados.length === 0">
-          <td colspan="6" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
+          <td colspan="7" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
         </tr>
       </tbody>
     </table>

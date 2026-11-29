@@ -59,6 +59,22 @@
       </a>
     </ng-container>
 
+    <ng-container *ngIf="verCompras && !verInventario">
+      <a class="indicador" [class.alerta]="stockBajo.length" routerLink="/ordenes-compra/nueva">
+        <span class="indicador-icono"><mat-icon>{{ stockBajo.length ? 'warning' : 'check_circle' }}</mat-icon></span>
+        <span class="indicador-titulo">Stock bajo</span>
+        <strong>{{ stockBajo.length }}</strong>
+        <span class="indicador-nota">{{ stockBajo.length ? 'productos por comprar' : 'todo en orden' }}</span>
+      </a>
+    </ng-container>
+
+    <a class="indicador" *ngIf="verCompras" routerLink="/ordenes-compra">
+      <span class="indicador-icono"><mat-icon>assignment</mat-icon></span>
+      <span class="indicador-titulo">Compras pendientes</span>
+      <strong>{{ comprasPendientes }}</strong>
+      <span class="indicador-nota">L {{ montoPorRecibir | number: '1.2-2' }} por recibir</span>
+    </a>
+
     <div class="indicador" *ngIf="esAdmin">
       <span class="indicador-icono"><mat-icon>point_of_sale</mat-icon></span>
       <span class="indicador-titulo">Dinero en cajas</span>
@@ -138,11 +154,11 @@
       </section>
     </div>
 
-    <div [class.col-xl-5]="verVentas" class="col-12" *ngIf="verInventario">
+    <div [class.col-xl-5]="verVentas" class="col-12" *ngIf="verInventario || verCompras">
       <section class="tarjeta h-100">
         <div class="tarjeta-titulo">
           <h2 class="titulo-seccion">Productos con stock bajo</h2>
-          <a routerLink="/productos" class="ver-todo">Ver inventario</a>
+          <a [routerLink]="verInventario ? '/productos' : '/ordenes-compra/nueva'" class="ver-todo">{{ verInventario ? 'Ver inventario' : 'Nueva orden de compra' }}</a>
         </div>
         <div *ngIf="!stockBajo.length" class="todo-bien">
           <mat-icon>check_circle</mat-icon>

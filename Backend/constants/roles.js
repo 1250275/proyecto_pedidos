@@ -2,7 +2,8 @@
 const ROLES = Object.freeze({
     ADMIN: 'Administrador',
     CASHIER: 'Cajero',
-    WAREHOUSE: 'Bodeguero'
+    WAREHOUSE: 'Bodeguero',
+    BUYER: 'Comprador'
 });
 
 module.exports = ROLES;

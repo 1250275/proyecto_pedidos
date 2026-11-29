@@ -14,6 +14,7 @@ Backend en NodeJS (Express + MySQL) del proyecto **proyecto_pedidos**.
 ## Índice
 
 - [Convenciones generales](#convenciones-generales)
+- [Integridad al eliminar](#integridad-al-eliminar)
 - [Matriz de acceso por rol](#matriz-de-acceso-por-rol)
 - [Autenticación](#autenticación) — `/api/auth`
 - [Cajas](#cajas) — `/api/drawers`
@@ -26,12 +27,13 @@ Backend en NodeJS (Express + MySQL) del proyecto **proyecto_pedidos**.
 - [Reclamos](#reclamos) — `/api/complaints`
 - [Detalle de pedidos](#detalle-de-pedidos) — `/api/order-details`
 - [Detalle de proveedores](#detalle-de-proveedores) — `/api/product-suppliers`
+- [Órdenes de compra](#órdenes-de-compra) — `/api/purchase-orders` (ingreso de productos al inventario)
 - [Usuarios](#usuarios) — `/api/users`
 - [Roles](#roles) — `/api/roles`
 
 ## Convenciones generales
 
-Cada recurso expone las mismas 5 operaciones:
+Cada recurso expone estas operaciones (salvo las excepciones de la [matriz de acceso](#matriz-de-acceso-por-rol): pedidos, comprobantes, su detalle y las órdenes de compra no se eliminan):
 
 | Método | Ruta | Operación |
 |---|---|---|
@@ -50,10 +52,11 @@ En las tablas con llave compuesta, `{id}` se reemplaza por las dos llaves: `/{ll
 | Código | Cuándo | Cuerpo |
 |---|---|---|
 | `200` | Operación correcta | Ver cada endpoint |
-| `400` | Datos inválidos (solo en autenticación y usuarios) | `{ "message": "..." }` |
+| `400` | Datos inválidos o una regla de negocio no se cumple (stock, caja, estado del registro) | `{ "message": "..." }` |
 | `401` | No hay sesión, el token es inválido o expiró, o el usuario ya no está activo | `{ "message": "No autenticado" }` |
 | `403` | El rol del usuario no tiene permiso para esa operación | `{ "message": "No tiene permisos para realizar esta acción" }` |
-| `404` | No existe un registro con esa llave (obtener, actualizar, eliminar) | `{ "message": "Registro no encontrado" }` |
+| `404` | No existe un registro con esa llave (obtener, actualizar, eliminar), o la ruta no existe | `{ "message": "Registro no encontrado" }` |
+| `409` | No se puede eliminar porque otro registro lo usa (ver [Integridad al eliminar](#integridad-al-eliminar)) | `{ "message": "No se puede eliminar este cliente porque tiene 1 pedido y 1 reclamo." }` |
 | `500` | Error de conexión o de MySQL (campo requerido faltante, llave duplicada, llave foránea inexistente, restricción `CHECK`, registro referenciado por otra tabla) | Objeto de error de MySQL |
 
 Ejemplo de error `500` (llave duplicada):
@@ -74,16 +77,32 @@ Códigos de MySQL más comunes:
 |---|---|
 | `ER_DUP_ENTRY` | Llave primaria o campo único repetido |
 | `ER_NO_REFERENCED_ROW_2` | La llave foránea enviada no existe |
-| `ER_ROW_IS_REFERENCED_2` | No se puede eliminar: otra tabla lo referencia |
+| `ER_ROW_IS_REFERENCED_2` | No se puede eliminar: otra tabla lo referencia (respaldo de la base; normalmente el servidor responde antes con `409`) |
 | `ER_CHECK_CONSTRAINT_VIOLATED` | No cumple una restricción `CHECK` (montos negativos, email inválido, fechas, etc.) |
 | `ER_NO_DEFAULT_FOR_FIELD` | Falta un campo requerido |
 | `ER_BAD_FIELD_ERROR` | Se envió un campo que no existe en la tabla |
 
 ---
 
+## Integridad al eliminar
+
+Ningún registro que otro registro use se puede eliminar. El servidor revisa las relaciones antes de borrar y responde `409` con el detalle de lo que está relacionado; además, todas las llaves foráneas de la base son `ON DELETE RESTRICT` (no hay borrados en cascada).
+
+| Se quiere eliminar | No se puede si tiene |
+|---|---|
+| Cliente | pedidos o reclamos |
+| Empleado | usuario, caja asignada, pedidos, reclamos, comprobantes anulados u órdenes de compra registradas o recibidas |
+| Caja | pedidos |
+| Producto | pedidos, órdenes de compra o proveedores asociados |
+| Proveedor | órdenes de compra o productos asociados |
+
+Los pedidos, su detalle, los comprobantes y las órdenes de compra **no se eliminan**: los comprobantes y las órdenes se **anulan** y quedan como historial.
+
+---
+
 ## Matriz de acceso por rol
 
-Todas las rutas (excepto `login` y `logout`) requieren sesión. **Consultar** (`GET`) está permitido para todos los roles. **Eliminar** es solo para el Administrador.
+Todas las rutas (excepto `login` y `logout`) requieren sesión. **Consultar** (`GET`) está permitido para todos los roles, salvo usuarios y órdenes de compra. **Eliminar** es solo para el Administrador.
 
 | Recurso | Insertar / actualizar | Eliminar |
 |---|---|---|
@@ -92,15 +111,16 @@ Todas las rutas (excepto `login` y `logout`) requieren sesión. **Consultar** (`
 | `/api/customers` | Administrador, Cajero | Administrador |
 | `/api/products` | Administrador | Administrador |
 | `/api/suppliers` | Administrador | Administrador |
-| `/api/orders` | Administrador, Cajero (solo actualizar; los pedidos se crean con `checkout`) | Administrador |
-| `/api/receipts` | Administrador, Cajero (solo actualizar; los comprobantes se crean con `checkout`) | Administrador |
+| `/api/orders` | Administrador, Cajero (solo `checkout`; no se actualizan) | — (no se eliminan) |
+| `/api/receipts` | Administrador (solo anular; se crean con `checkout`) | — (no se eliminan) |
 | `/api/complaints` | Administrador, Cajero | Administrador |
-| `/api/order-details` | Administrador, Cajero | Administrador |
+| `/api/order-details` | — (solo consulta; se crea con `checkout`) | — |
 | `/api/product-suppliers` | Administrador | Administrador |
+| `/api/purchase-orders` | Registrar, modificar y anular: Administrador, Comprador (anular una orden ya recibida: solo Administrador). Recibir: Administrador, Bodeguero. Consultar: Administrador, Comprador y Bodeguero | — (no se eliminan) |
 | `/api/users` | Administrador (también para consultar) | Administrador |
 | `/api/roles` | — (solo consulta, Administrador) | — |
 
-Los roles son fijos: `Administrador`, `Cajero` y `Bodeguero` (columna `usuarios.rol`).
+Los roles son fijos: `Administrador`, `Cajero`, `Bodeguero` y `Comprador` (columna `usuarios.rol`).
 
 ---
 
@@ -123,6 +143,7 @@ En cada petición protegida el backend verifica el token **y** consulta el usuar
 | `jmartinez` | `Cajero02*` | Cajero |
 | `mhernandez` | `Cajero03*` | Cajero |
 | `lramirez` | `Bodega01*` | Bodeguero |
+| `psuazo` | `Compras01*` | Comprador |
 
 ### `POST` /api/auth/login
 
@@ -317,7 +338,7 @@ Cajas registradoras de la tienda. Cada caja se asigna a un empleado (uno por caj
 |---|---|:---:|---|
 | `id_caja` | integer | No | Autoincremental. No se envía al insertar. |
 | `monto_dinero` | decimal(12,2) | No | Por defecto 0.00. Debe ser >= 0. |
-| `id_empleado` | integer | No | FK → `empleado.id_empleado`. Único: un empleado solo puede tener una caja. `null` = sin asignar. Si se elimina el empleado, la caja queda sin asignar. |
+| `id_empleado` | integer | No | FK → `empleado.id_empleado`. Único: un empleado solo puede tener una caja. `null` = sin asignar. Un empleado con caja asignada no se puede eliminar. |
 | `nombre_empleado` | string | — | Solo lectura: nombre y apellidos del empleado asignado. |
 
 ### `GET` /api/drawers
@@ -479,7 +500,13 @@ Elimina un registro.
 }
 ```
 
-> **Nota:** Falla con 500 (`ER_ROW_IS_REFERENCED_2`) si la caja tiene pedidos.
+**Respuesta `409`** — la caja tiene pedidos
+
+```json
+{
+  "message": "No se puede eliminar esta caja porque tiene 4 pedidos."
+}
+```
 
 ```bash
 curl -b cookies.txt -X DELETE http://localhost:3000/api/drawers/1
@@ -504,7 +531,7 @@ Empleados de la tienda. El acceso al sistema (usuario y contraseña) se maneja e
 | `apellidos` | string(80) | Sí |  |
 | `dni` | string(15) | Sí | Único. |
 | `email` | string(100) | Sí | Único. Formato válido (`x@y.z`). |
-| `cargo` | string(50) | Sí | Ej.: Administrador, Cajero, Bodeguero. |
+| `cargo` | string(50) | Sí | Ej.: Administrador, Cajero, Bodeguero, Comprador. |
 | `fecha_ingreso` | date (YYYY-MM-DD) | Sí | Debe ser posterior a `fecha_nacimiento`. |
 | `fecha_nacimiento` | date (YYYY-MM-DD) | Sí |  |
 
@@ -683,7 +710,13 @@ Elimina un registro.
 }
 ```
 
-> **Nota:** Falla con 500 (`ER_ROW_IS_REFERENCED_2`) si el empleado tiene pedidos, reclamos o un usuario.
+**Respuesta `409`** — el empleado tiene usuario, caja asignada, pedidos, reclamos, comprobantes anulados u órdenes de compra
+
+```json
+{
+  "message": "No se puede eliminar este empleado porque tiene 1 usuario, 1 caja asignada y 4 pedidos."
+}
+```
 
 ```bash
 curl -b cookies.txt -X DELETE http://localhost:3000/api/employees/2
@@ -884,7 +917,13 @@ Elimina un registro.
 }
 ```
 
-> **Nota:** Falla con 500 (`ER_ROW_IS_REFERENCED_2`) si el cliente tiene pedidos o reclamos.
+**Respuesta `409`** — el cliente tiene pedidos o reclamos
+
+```json
+{
+  "message": "No se puede eliminar este cliente porque tiene 1 pedido y 1 reclamo."
+}
+```
 
 ```bash
 curl -b cookies.txt -X DELETE http://localhost:3000/api/customers/0801199012345
@@ -910,7 +949,7 @@ Inventario de productos.
 | `categoria` | string(50) | Sí |  |
 | `precio_compra` | decimal(10,2) | Sí | Debe ser >= 0. |
 | `precio_venta` | decimal(10,2) | Sí | Debe ser >= `precio_compra`. |
-| `stock` | integer | No | Por defecto 0. No negativo. |
+| `stock` | integer | — | Solo lectura. Un producto nuevo inicia en 0; sube al [recibir una orden de compra](#post-apipurchase-ordersidreceive) y baja con cada venta. Si se envía al insertar o actualizar, se ignora. |
 | `stock_limite` | integer | No | Stock mínimo de alerta. Por defecto 0. |
 | `descripcion` | text | No |  |
 
@@ -997,7 +1036,6 @@ Inserta un registro nuevo.
   "categoria": "Abarrotes",
   "precio_compra": 30.0,
   "precio_venta": 40.0,
-  "stock": 50,
   "stock_limite": 10,
   "descripcion": "Harina de maíz nixtamalizado"
 }
@@ -1019,7 +1057,7 @@ Inserta un registro nuevo.
 ```bash
 curl -b cookies.txt -X POST http://localhost:3000/api/products \
   -H "Content-Type: application/json" \
-  -d '{"nombre": "Harina de Maíz 2 lb", "marca": "Maseca", "categoria": "Abarrotes", "precio_compra": 30.0, "precio_venta": 40.0, "stock": 50, "stock_limite": 10, "descripcion": "Harina de maíz nixtamalizado"}'
+  -d '{"nombre": "Harina de Maíz 2 lb", "marca": "Maseca", "categoria": "Abarrotes", "precio_compra": 30.0, "precio_venta": 40.0, "stock_limite": 10, "descripcion": "Harina de maíz nixtamalizado"}'
 ```
 
 ### `POST` /api/products/{id}
@@ -1039,7 +1077,7 @@ Actualiza un registro. Solo se modifican los campos enviados.
 ```json
 {
   "precio_venta": 110.0,
-  "stock": 100
+  "stock_limite": 15
 }
 ```
 
@@ -1062,7 +1100,7 @@ Actualiza un registro. Solo se modifican los campos enviados.
 ```bash
 curl -b cookies.txt -X POST http://localhost:3000/api/products/1 \
   -H "Content-Type: application/json" \
-  -d '{"precio_venta": 110.0, "stock": 100}'
+  -d '{"precio_venta": 110.0, "stock_limite": 15}'
 ```
 
 ### `DELETE` /api/products/{id}
@@ -1093,7 +1131,13 @@ Elimina un registro.
 }
 ```
 
-> **Nota:** Falla con 500 (`ER_ROW_IS_REFERENCED_2`) si el producto aparece en algún `detalle_pedido`. Sus filas en `detalle_proveedores` se eliminan en cascada.
+**Respuesta `409`** — el producto tiene pedidos, órdenes de compra o proveedores asociados
+
+```json
+{
+  "message": "No se puede eliminar este producto porque tiene 3 pedidos, 1 orden de compra y 2 proveedores asociados."
+}
+```
 
 ```bash
 curl -b cookies.txt -X DELETE http://localhost:3000/api/products/1
@@ -1285,7 +1329,13 @@ Elimina un registro.
 }
 ```
 
-> **Nota:** Sus filas en `detalle_proveedores` se eliminan en cascada.
+**Respuesta `409`** — el proveedor tiene órdenes de compra o productos asociados
+
+```json
+{
+  "message": "No se puede eliminar este proveedor porque tiene 1 orden de compra y 4 productos asociados."
+}
+```
 
 ```bash
 curl -b cookies.txt -X DELETE http://localhost:3000/api/suppliers/1
@@ -1299,11 +1349,11 @@ curl -b cookies.txt -X DELETE http://localhost:3000/api/suppliers/1
 
 Encabezado de los pedidos (ventas). El detalle de productos está en `order-details`.
 
-Los pedidos solo se crean desde una venta con [`POST /api/orders/checkout`](#post-apiorderscheckout), que registra el pedido, su detalle y su comprobante en una sola transacción. No hay ruta para insertar un pedido suelto.
+Los pedidos solo se crean desde una venta con [`POST /api/orders/checkout`](#post-apiorderscheckout), que registra el pedido, su detalle y su comprobante en una sola transacción. Un pedido **no se actualiza ni se elimina**: si se cancela después de facturarse, se [anula su comprobante](#post-apireceiptsidvoid), lo que devuelve los productos al inventario y resta el total de la caja.
 
 **Tabla:** `pedido` · **Ruta base:** `/api/orders`
 
-El `total` del pedido y el dinero de su caja los mantiene el servidor: cada vez que cambia el total (al agregar, cambiar o quitar productos del detalle, o al eliminar el pedido) la diferencia se suma o se resta de `caja.monto_dinero`. Si la caja no tiene dinero suficiente para una resta, la operación se cancela con `400`.
+Al consultar, cada pedido incluye `codigo_comprobante` y `estado` (`emitido` o `anulado`) de su comprobante.
 
 ### Esquema
 
@@ -1315,6 +1365,8 @@ El `total` del pedido y el dinero de su caja los mantiene el servidor: cada vez 
 | `dni_cliente` | string(15) | Sí | FK → `cliente.dni_cliente`. |
 | `id_empleado` | integer | Sí | FK → `empleado.id_empleado`. |
 | `id_caja` | integer | Sí | FK → `caja.id_caja`. |
+| `codigo_comprobante` | string | — | Solo lectura: comprobante del pedido. |
+| `estado` | string | — | Solo lectura: `emitido` o `anulado` (estado del comprobante). |
 
 ### `GET` /api/orders
 
@@ -1332,7 +1384,9 @@ Lista todos los registros de `pedido`.
     "fecha_hora": "2026-11-02 08:15:00",
     "dni_cliente": "0801199012345",
     "id_empleado": 2,
-    "id_caja": 1
+    "id_caja": 1,
+    "codigo_comprobante": "000-001-01-00000001",
+    "estado": "emitido"
   }
 ]
 ```
@@ -1362,7 +1416,9 @@ Obtiene un registro por su llave.
   "fecha_hora": "2026-11-02 08:15:00",
   "dni_cliente": "0801199012345",
   "id_empleado": 2,
-  "id_caja": 1
+  "id_caja": 1,
+  "codigo_comprobante": "000-001-01-00000001",
+  "estado": "emitido"
 }
 ```
 
@@ -1376,84 +1432,6 @@ Obtiene un registro por su llave.
 
 ```bash
 curl -b cookies.txt http://localhost:3000/api/orders/1
-```
-
-### `POST` /api/orders/{id}
-
-Actualiza el cliente, el empleado o la caja del pedido. Solo se modifican los campos enviados (`total` se ignora). Si cambia `id_caja`, el total del pedido se resta de la caja anterior y se suma a la nueva.
-
-**Acceso:** Administrador, Cajero
-
-**Parámetros de ruta**
-
-| Parámetro | Tipo | Descripción |
-|---|---|---|
-| `id` | integer | Id del pedido (`id_pedido`) |
-
-**Cuerpo de la petición**
-
-```json
-{
-  "id_caja": 2
-}
-```
-
-**Respuesta `200`**
-
-```json
-{
-  "message": "Registro Actualizado"
-}
-```
-
-**Respuesta `400`:** no se envió ningún campo, o la caja anterior no tiene dinero suficiente para trasladar el total.
-
-**Respuesta `404`**
-
-```json
-{
-  "message": "Registro no encontrado"
-}
-```
-
-```bash
-curl -b cookies.txt -X POST http://localhost:3000/api/orders/1 \
-  -H "Content-Type: application/json" \
-  -d '{"id_caja": 2}'
-```
-
-### `DELETE` /api/orders/{id}
-
-Elimina el pedido, devuelve al stock los productos de su detalle y resta su total de la caja.
-
-**Acceso:** Administrador
-
-**Parámetros de ruta**
-
-| Parámetro | Tipo | Descripción |
-|---|---|---|
-| `id` | integer | Id del pedido (`id_pedido`) |
-
-**Respuesta `200`**
-
-```json
-{
-  "message": "Registro Eliminado"
-}
-```
-
-**Respuesta `404`**
-
-```json
-{
-  "message": "Registro no encontrado"
-}
-```
-
-> **Nota:** Falla con 500 (`ER_ROW_IS_REFERENCED_2`) si el pedido tiene comprobante. Sus filas en `detalle_pedido` se eliminan en cascada y las cantidades se devuelven al stock de cada producto, todo en una transacción.
-
-```bash
-curl -b cookies.txt -X DELETE http://localhost:3000/api/orders/1
 ```
 
 ### `POST` /api/orders/checkout
@@ -1537,16 +1515,23 @@ curl -b cookies.txt -X POST http://localhost:3000/api/orders/checkout \
 
 Comprobante (factura) de un pedido. Relación 1 a 1 con `pedido`. La llave es el código (no es autoincremental).
 
-Los comprobantes se generan automáticamente al registrar una venta con [`POST /api/orders/checkout`](#post-apiorderscheckout). No hay ruta para insertar un comprobante suelto.
+Los comprobantes se generan automáticamente al registrar una venta con [`POST /api/orders/checkout`](#post-apiorderscheckout). **No se editan ni se eliminan**: si el pedido se cancela después de facturarse, el Administrador [anula el comprobante](#post-apireceiptsidvoid). El comprobante anulado y su pedido se conservan como historial.
 
 **Tabla:** `comprobante` · **Ruta base:** `/api/receipts`
 
 ### Esquema
 
-| Campo | Tipo | Requerido al insertar | Notas |
-|---|---|:---:|---|
-| `codigo_comprobante` | string(25) | Sí | Llave primaria. Formato SAR: `establecimiento-punto-tipo-correlativo`. |
-| `id_pedido` | integer | Sí | FK → `pedido.id_pedido`. Único (un comprobante por pedido). |
+| Campo | Tipo | Notas |
+|---|---|---|
+| `codigo_comprobante` | string(25) | Llave primaria. Formato SAR: `establecimiento-punto-tipo-correlativo`. |
+| `id_pedido` | integer | FK → `pedido.id_pedido`. Único (un comprobante por pedido). |
+| `estado` | string | `emitido` (por defecto) o `anulado`. |
+| `fecha_anulacion` | datetime | Cuándo se anuló. `null` si está emitido. |
+| `motivo_anulacion` | string(200) | Motivo de la anulación. `null` si está emitido. |
+| `id_empleado_anula` | integer | FK → `empleado.id_empleado`. Empleado del usuario que lo anuló. |
+| `nombre_empleado_anula` | string | Solo lectura: nombre del empleado que lo anuló. |
+
+Una restricción `CHECK` obliga a que un comprobante anulado tenga fecha y motivo, y uno emitido no los tenga.
 
 ### `GET` /api/receipts
 
@@ -1560,7 +1545,12 @@ Lista todos los registros de `comprobante`.
 [
   {
     "codigo_comprobante": "000-001-01-00000001",
-    "id_pedido": 1
+    "id_pedido": 1,
+    "estado": "emitido",
+    "fecha_anulacion": null,
+    "motivo_anulacion": null,
+    "id_empleado_anula": null,
+    "nombre_empleado_anula": null
   }
 ]
 ```
@@ -1585,8 +1575,13 @@ Obtiene un registro por su llave.
 
 ```json
 {
-  "codigo_comprobante": "000-001-01-00000001",
-  "id_pedido": 1
+  "codigo_comprobante": "000-001-01-00000011",
+  "id_pedido": 11,
+  "estado": "anulado",
+  "fecha_anulacion": "2026-11-28 19:46:25",
+  "motivo_anulacion": "Cliente canceló el pedido",
+  "id_empleado_anula": 1,
+  "nombre_empleado_anula": "Carlos Mejía Rivera"
 }
 ```
 
@@ -1602,51 +1597,15 @@ Obtiene un registro por su llave.
 curl -b cookies.txt http://localhost:3000/api/receipts/000-001-01-00000001
 ```
 
-### `POST` /api/receipts/{id}
+### `POST` /api/receipts/{id}/void
 
-Actualiza un registro. Solo se modifican los campos enviados.
+Anula (reversa) el comprobante. En una sola transacción:
 
-**Acceso:** Administrador, Cajero
+1. devuelve al `stock` las cantidades de cada producto del pedido;
+2. resta el total del pedido del `monto_dinero` de su caja;
+3. marca el comprobante como `anulado` con la fecha, el motivo y el empleado que lo anuló.
 
-**Parámetros de ruta**
-
-| Parámetro | Tipo | Descripción |
-|---|---|---|
-| `id` | string | Código del comprobante (`codigo_comprobante`) |
-
-**Cuerpo de la petición**
-
-```json
-{
-  "id_pedido": 12
-}
-```
-
-**Respuesta `200`**
-
-```json
-{
-  "message": "Registro Actualizado"
-}
-```
-
-**Respuesta `404`**
-
-```json
-{
-  "message": "Registro no encontrado"
-}
-```
-
-```bash
-curl -b cookies.txt -X POST http://localhost:3000/api/receipts/000-001-01-00000001 \
-  -H "Content-Type: application/json" \
-  -d '{"id_pedido": 12}'
-```
-
-### `DELETE` /api/receipts/{id}
-
-Elimina un registro.
+Si cualquier paso falla no se guarda nada.
 
 **Acceso:** Administrador
 
@@ -1656,11 +1615,36 @@ Elimina un registro.
 |---|---|---|
 | `id` | string | Código del comprobante (`codigo_comprobante`) |
 
+**Cuerpo de la petición**
+
+| Campo | Tipo | Requerido | Notas |
+|---|---|:---:|---|
+| `motivo` | string | Sí | Entre 5 y 200 caracteres. |
+
+```json
+{
+  "motivo": "Cliente canceló el pedido"
+}
+```
+
 **Respuesta `200`**
 
 ```json
 {
-  "message": "Registro Eliminado"
+  "message": "Comprobante anulado",
+  "codigo_comprobante": "000-001-01-00000011",
+  "id_pedido": 11,
+  "unidades_devueltas": 3,
+  "monto_devuelto": "264.00",
+  "id_caja": 2
+}
+```
+
+**Respuesta `400`** — falta el motivo, el comprobante ya está anulado, o la caja no tiene dinero suficiente para devolver el total
+
+```json
+{
+  "message": "El comprobante ya está anulado"
 }
 ```
 
@@ -1673,7 +1657,9 @@ Elimina un registro.
 ```
 
 ```bash
-curl -b cookies.txt -X DELETE http://localhost:3000/api/receipts/000-001-01-00000001
+curl -b cookies.txt -X POST http://localhost:3000/api/receipts/000-001-01-00000011/void \
+  -H "Content-Type: application/json" \
+  -d '{"motivo": "Cliente canceló el pedido"}'
 ```
 
 [↑ Volver al índice](#índice)
@@ -1876,13 +1862,7 @@ Productos de cada pedido (relación N a M entre `pedido` y `producto`). Llave co
 
 **Tabla:** `detalle_pedido` · **Ruta base:** `/api/order-details`
 
-Insertar, actualizar y eliminar se ejecutan en una transacción que además:
-
-- calcula `sub_total` en el servidor (no se acepta el enviado por el cliente);
-- descuenta, ajusta o devuelve el `stock` del producto;
-- recalcula `pedido.total` como la suma de los `sub_total` del pedido y suma o resta la diferencia en la caja del pedido.
-
-Si cualquier paso falla no se guarda nada.
+Solo consulta. El detalle se registra con la venta ([`POST /api/orders/checkout`](#post-apiorderscheckout)), que calcula cada `sub_total` en el servidor y descuenta el stock. No se modifica después: para cancelar una venta se [anula su comprobante](#post-apireceiptsidvoid).
 
 ### Esquema
 
@@ -1891,7 +1871,7 @@ Si cualquier paso falla no se guarda nada.
 | `id_pedido` | integer | Sí | Parte de la llave. FK → `pedido.id_pedido`. |
 | `id_producto` | integer | Sí | Parte de la llave. FK → `producto.id_producto`. |
 | `cantidad` | integer | Sí | Debe ser > 0. |
-| `sub_total` | decimal(12,2) | No | Lo calcula el servidor: `cantidad × precio_venta` al insertar; al actualizar se conserva el precio unitario original. |
+| `sub_total` | decimal(12,2) | No | Lo calcula el servidor al vender: `cantidad × precio_venta`. |
 
 ### `GET` /api/order-details
 
@@ -1950,130 +1930,6 @@ Obtiene un registro por su llave.
 
 ```bash
 curl -b cookies.txt http://localhost:3000/api/order-details/1/1
-```
-
-### `POST` /api/order-details
-
-Agrega un producto al pedido, descuenta su stock y recalcula el total del pedido.
-
-**Acceso:** Administrador, Cajero
-
-**Cuerpo de la petición**
-
-```json
-{
-  "id_pedido": 11,
-  "id_producto": 1,
-  "cantidad": 2
-}
-```
-
-**Respuesta `200`**
-
-```json
-{
-  "message": "Registro Guardado",
-  "sub_total": "210.00"
-}
-```
-
-**Respuesta `400`**
-
-```json
-{
-  "message": "Stock insuficiente: solo hay 1 unidades de Arroz Blanco 5 lb"
-}
-```
-
-También responde `400` si falta `id_pedido` o `id_producto`, o si `cantidad` no es un entero mayor que 0.
-
-**Respuesta `404`:** el producto no existe.
-
-**Respuesta `500`:** el producto ya está en el pedido (llave duplicada) o el pedido no existe.
-
-```bash
-curl -b cookies.txt -X POST http://localhost:3000/api/order-details \
-  -H "Content-Type: application/json" \
-  -d '{"id_pedido": 11, "id_producto": 1, "cantidad": 2}'
-```
-
-### `POST` /api/order-details/{orderId}/{productId}
-
-Cambia la cantidad. El stock se ajusta por la diferencia (si sube se descuenta, si baja se devuelve) y el `sub_total` se recalcula con el precio unitario con que se agregó el producto.
-
-**Acceso:** Administrador, Cajero
-
-**Parámetros de ruta**
-
-| Parámetro | Tipo | Descripción |
-|---|---|---|
-| `orderId` | integer | Id del pedido (`id_pedido`) |
-| `productId` | integer | Id del producto (`id_producto`) |
-
-**Cuerpo de la petición**
-
-```json
-{
-  "cantidad": 3
-}
-```
-
-**Respuesta `200`**
-
-```json
-{
-  "message": "Registro Actualizado",
-  "sub_total": "315.00"
-}
-```
-
-**Respuesta `400`:** `cantidad` no es un entero mayor que 0, o el aumento supera el stock disponible.
-
-**Respuesta `404`**
-
-```json
-{
-  "message": "Registro no encontrado"
-}
-```
-
-```bash
-curl -b cookies.txt -X POST http://localhost:3000/api/order-details/1/1 \
-  -H "Content-Type: application/json" \
-  -d '{"cantidad": 3}'
-```
-
-### `DELETE` /api/order-details/{orderId}/{productId}
-
-Quita el producto del pedido, devuelve su cantidad al stock y recalcula el total del pedido.
-
-**Acceso:** Administrador
-
-**Parámetros de ruta**
-
-| Parámetro | Tipo | Descripción |
-|---|---|---|
-| `orderId` | integer | Id del pedido (`id_pedido`) |
-| `productId` | integer | Id del producto (`id_producto`) |
-
-**Respuesta `200`**
-
-```json
-{
-  "message": "Registro Eliminado"
-}
-```
-
-**Respuesta `404`**
-
-```json
-{
-  "message": "Registro no encontrado"
-}
-```
-
-```bash
-curl -b cookies.txt -X DELETE http://localhost:3000/api/order-details/1/1
 ```
 
 [↑ Volver al índice](#índice)
@@ -2263,6 +2119,264 @@ curl -b cookies.txt -X DELETE http://localhost:3000/api/product-suppliers/1/1
 
 ---
 
+## Órdenes de compra
+
+Pedidos a proveedores. Es la única forma de que ingresen productos al inventario.
+
+**Tablas:** `orden_compra` y `detalle_orden_compra` · **Ruta base:** `/api/purchase-orders`
+
+Flujo de estados:
+
+| Estado | Qué significa | Siguiente paso |
+|---|---|---|
+| `pendiente` | Se registró la orden; la mercadería todavía no llega. Se puede modificar. | Recibir o anular |
+| `recibida` | Llegó la mercadería: cada cantidad se sumó al `stock` del producto. Ya no se modifica. | Anular (solo Administrador, retira del stock lo que ingresó) |
+| `anulada` | Cancelada, con fecha y motivo. Se conserva como historial. | — |
+
+Reglas que valida el servidor:
+
+- el proveedor debe existir y **vender cada producto** (debe estar asociado en [Detalle de proveedores](#detalle-de-proveedores));
+- cada cantidad es un entero mayor que 0 y un producto no se repite en la misma orden;
+- `precio_compra` es opcional: si no se envía, se usa el `precio_proveedor` registrado;
+- `sub_total` y `total` los calcula el servidor;
+- el empleado que registra o recibe es el del usuario que inició sesión;
+- todo se hace en una transacción: si algo falla no se guarda nada.
+
+**Acceso:**
+
+| Operación | Roles |
+|---|---|
+| Consultar | Administrador, Comprador, Bodeguero |
+| Registrar, modificar y anular una orden pendiente | Administrador, Comprador |
+| Recibir la mercadería | Administrador, Bodeguero |
+| Anular una orden ya recibida | Administrador |
+
+Así quien compra (Comprador) no es quien da entrada a la mercadería (Bodeguero).
+
+### Esquema
+
+**`orden_compra`**
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id_orden_compra` | integer | Autoincremental. |
+| `id_proveedor` | integer | FK → `proveedor.id_proveedor`. |
+| `id_empleado` | integer | FK → `empleado.id_empleado`. Quién la registró (lo pone el servidor). |
+| `fecha_creacion` | datetime | Por defecto la fecha y hora actual. |
+| `estado` | string | `pendiente`, `recibida` o `anulada`. |
+| `total` | decimal(12,2) | Lo calcula el servidor. |
+| `observaciones` | string(300) | Opcional. |
+| `fecha_recepcion` | datetime | Cuándo se recibió. |
+| `id_empleado_recibe` | integer | FK → `empleado.id_empleado`. Quién la recibió. |
+| `fecha_anulacion` | datetime | Cuándo se anuló. |
+| `motivo_anulacion` | string(200) | Motivo de la anulación. |
+| `nombre_proveedor`, `nombre_empleado`, `nombre_empleado_recibe` | string | Solo lectura. |
+| `productos`, `unidades` | integer | Solo lectura: cantidad de productos distintos y de unidades. |
+
+**`detalle_orden_compra`** (llave compuesta `id_orden_compra` + `id_producto`)
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id_producto` | integer | FK → `producto.id_producto`. |
+| `cantidad` | integer | Mayor que 0. |
+| `precio_compra` | decimal(10,2) | Mayor o igual que 0. |
+| `sub_total` | decimal(12,2) | `cantidad × precio_compra` (lo calcula el servidor). |
+
+### `GET` /api/purchase-orders
+
+Lista las órdenes, de la más reciente a la más antigua.
+
+**Respuesta `200`**
+
+```json
+[
+  {
+    "id_orden_compra": 3,
+    "id_proveedor": 3,
+    "id_empleado": 5,
+    "fecha_creacion": "2026-11-25 11:00:00",
+    "estado": "pendiente",
+    "total": "3348.00",
+    "observaciones": "Pedido semanal",
+    "fecha_recepcion": null,
+    "id_empleado_recibe": null,
+    "fecha_anulacion": null,
+    "motivo_anulacion": null,
+    "nombre_proveedor": "Importadora La Económica",
+    "nombre_empleado": "Luis Ramírez Pineda",
+    "nombre_empleado_recibe": null,
+    "productos": 3,
+    "unidades": 104
+  }
+]
+```
+
+```bash
+curl -b cookies.txt http://localhost:3000/api/purchase-orders
+```
+
+### `GET` /api/purchase-orders/{id}
+
+Obtiene la orden con sus productos en `detalle` (incluye el nombre y el stock actual de cada producto).
+
+**Respuesta `200`**
+
+```json
+{
+  "id_orden_compra": 3,
+  "id_proveedor": 3,
+  "estado": "pendiente",
+  "total": "3348.00",
+  "nombre_proveedor": "Importadora La Económica",
+  "detalle": [
+    { "id_producto": 3, "nombre": "Aceite Vegetal 1 L", "marca": "Dorado", "stock": 80, "cantidad": 24, "precio_compra": "62.00", "sub_total": "1488.00" }
+  ]
+}
+```
+
+**Respuesta `404`:** la orden no existe.
+
+```bash
+curl -b cookies.txt http://localhost:3000/api/purchase-orders/3
+```
+
+### `POST` /api/purchase-orders
+
+Registra una orden en estado `pendiente` (todavía no suma stock).
+
+**Cuerpo de la petición**
+
+| Campo | Tipo | Requerido | Notas |
+|---|---|:---:|---|
+| `id_proveedor` | integer | Sí |  |
+| `observaciones` | string | No | Máximo 300 caracteres. |
+| `productos` | array | Sí | Al menos uno: `{ id_producto, cantidad, precio_compra? }`. |
+
+```json
+{
+  "id_proveedor": 1,
+  "observaciones": "Reabastecimiento",
+  "productos": [
+    { "id_producto": 1, "cantidad": 10 },
+    { "id_producto": 2, "cantidad": 4, "precio_compra": 36.5 }
+  ]
+}
+```
+
+**Respuesta `200`**
+
+```json
+{
+  "message": "Orden de compra registrada",
+  "id": 4,
+  "total": "996.00"
+}
+```
+
+**Respuesta `400`**
+
+```json
+{
+  "message": "Distribuidora Central S.A. no vende Aceite Vegetal 1 L. Asócielo primero en Detalle de proveedores."
+}
+```
+
+También responde `400` si falta el proveedor o los productos, si una cantidad no es un entero mayor que 0, si un precio es negativo o si un producto se repite.
+
+```bash
+curl -b cookies.txt -X POST http://localhost:3000/api/purchase-orders \
+  -H "Content-Type: application/json" \
+  -d '{"id_proveedor": 1, "productos": [{"id_producto": 1, "cantidad": 10}]}'
+```
+
+### `POST` /api/purchase-orders/{id}
+
+Modifica una orden **pendiente**. Recibe el mismo cuerpo que al registrar y reemplaza el proveedor, las observaciones y todos los productos.
+
+**Respuesta `200`**
+
+```json
+{
+  "message": "Registro Actualizado",
+  "total": "1020.00"
+}
+```
+
+**Respuesta `400`**
+
+```json
+{
+  "message": "Solo se modifican órdenes pendientes (esta está recibida)"
+}
+```
+
+### `POST` /api/purchase-orders/{id}/receive
+
+Marca la orden como `recibida` y **suma cada cantidad al `stock`** del producto. Guarda la fecha y el empleado que la recibió.
+
+**Respuesta `200`**
+
+```json
+{
+  "message": "Mercadería recibida",
+  "productos": 2,
+  "unidades": 14
+}
+```
+
+**Respuesta `400`**
+
+```json
+{
+  "message": "La orden no está pendiente (está recibida)"
+}
+```
+
+```bash
+curl -b cookies.txt -X POST http://localhost:3000/api/purchase-orders/4/receive
+```
+
+### `POST` /api/purchase-orders/{id}/void
+
+Anula la orden. Si estaba `recibida`, retira del stock las unidades que ingresaron (solo el Administrador, y solo si todavía hay stock suficiente).
+
+**Cuerpo de la petición**
+
+| Campo | Tipo | Requerido | Notas |
+|---|---|:---:|---|
+| `motivo` | string | Sí | Entre 5 y 200 caracteres. |
+
+**Respuesta `200`**
+
+```json
+{
+  "message": "Orden de compra anulada",
+  "stock_revertido": true
+}
+```
+
+**Respuesta `400`**
+
+```json
+{
+  "message": "No se puede anular: de Arroz Blanco 5 lb ingresaron 12 unidades y solo quedan 5 en stock"
+}
+```
+
+También responde `400` si falta el motivo o la orden ya está anulada.
+
+**Respuesta `403`:** un Bodeguero intenta anular, o un Comprador intenta anular una orden ya recibida.
+
+```bash
+curl -b cookies.txt -X POST http://localhost:3000/api/purchase-orders/4/void \
+  -H "Content-Type: application/json" \
+  -d '{"motivo": "Mercadería dañada"}'
+```
+
+[↑ Volver al índice](#índice)
+
+---
+
 ## Usuarios
 
 Usuarios del sistema (relación 1 a 1 con `empleado`). La contraseña se guarda como hash **bcrypt** y `contrasena_hash` **nunca** se devuelve.
@@ -2278,7 +2392,7 @@ Usuarios del sistema (relación 1 a 1 con `empleado`). La contraseña se guarda 
 | `nombre_empleado` | string | Solo lectura: nombre y apellidos del empleado. |
 | `nombre_usuario` | string(50) | Único. |
 | `contrasena_hash` | string(255) | Hash bcrypt. Nunca se devuelve ni se puede enviar. |
-| `rol` | enum | `Administrador`, `Cajero`, `Bodeguero`. |
+| `rol` | enum | `Administrador`, `Cajero`, `Bodeguero`, `Comprador`. |
 | `estado` | enum | `activo` (por defecto), `inactivo`, `bloqueado`. |
 | `intentos_fallidos` | integer | Contraseñas incorrectas seguidas. Al llegar a 5 se aplica el bloqueo temporal. |
 | `bloqueado_hasta` | datetime | Fin del bloqueo temporal. `null` si no está bloqueado. |
@@ -2367,7 +2481,7 @@ Crea un usuario. La contraseña se recibe en texto plano y se guarda como hash b
 | `id_empleado` | integer | Sí | El empleado no debe tener usuario. |
 | `nombre_usuario` | string(50) | Sí | Único. |
 | `contrasena` | string | Sí | Mínimo 8 caracteres. |
-| `rol` | enum | Sí | `Administrador`, `Cajero` o `Bodeguero`. |
+| `rol` | enum | Sí | `Administrador`, `Cajero`, `Bodeguero` o `Comprador`. |
 | `estado` | enum | No | Por defecto `activo`. |
 
 **Cuerpo de la petición**
@@ -2394,7 +2508,7 @@ Crea un usuario. La contraseña se recibe en texto plano y se guarda como hash b
 
 ```json
 {
-  "message": "rol inválido. Valores permitidos: Administrador, Cajero, Bodeguero"
+  "message": "rol inválido. Valores permitidos: Administrador, Cajero, Bodeguero, Comprador"
 }
 ```
 
@@ -2626,7 +2740,8 @@ Lista los roles disponibles.
 [
   "Administrador",
   "Cajero",
-  "Bodeguero"
+  "Bodeguero",
+  "Comprador"
 ]
 ```
 

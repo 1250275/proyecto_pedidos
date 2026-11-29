@@ -1,3 +1,5 @@
+const { deleteIfUnused } = require('../utils/references');
+
 const controller = {};
 
 const selectDrawers =
@@ -65,17 +67,7 @@ controller.update = (req, res) => {
     });
 };
 
-// Eliminar un registro
-controller.delete = (req, res) => {
-    const { id } = req.params;
-    req.getConnection((error, conn) => {
-        if (error) return res.status(500).json(error);
-        conn.query('delete from caja where id_caja = ?', [id], (err, result) => {
-            if (err) return res.status(500).json(err);
-            if (result.affectedRows === 0) return res.status(404).json({ message: "Registro no encontrado" });
-            res.json({ message: "Registro Eliminado" });
-        });
-    });
-};
+// Eliminar un registro (solo si ninguna otra tabla lo usa)
+controller.delete = (req, res) => deleteIfUnused(req, res, { table: 'caja', key: 'id_caja', label: 'esta caja' });
 
 module.exports = controller;

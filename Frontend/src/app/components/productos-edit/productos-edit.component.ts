@@ -44,7 +44,8 @@ export class ProductosEditComponent implements OnInit {
       alert('El precio de venta no puede ser menor que el precio de compra');
       return;
     }
-    this.Data.update(this.user.id_producto!, this.user, '/products').subscribe({
+    const { id_producto, stock, ...cambios } = this.user;
+    this.Data.update(id_producto!, cambios, '/products').subscribe({
       next: () => {
         alert('Registro Actualizado');
         this.router.navigate(['/productos']);

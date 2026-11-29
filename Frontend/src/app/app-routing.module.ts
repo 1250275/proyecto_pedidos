@@ -13,11 +13,8 @@ import { ProductosEditComponent } from './components/productos-edit/productos-ed
 import { ProveedoresComponent } from './components/proveedores/proveedores.component';
 import { ProveedoresEditComponent } from './components/proveedores-edit/proveedores-edit.component';
 import { PedidosComponent } from './components/pedidos/pedidos.component';
-import { PedidosEditComponent } from './components/pedidos-edit/pedidos-edit.component';
 import { DetallePedidosComponent } from './components/detalle-pedidos/detalle-pedidos.component';
-import { DetallePedidosEditComponent } from './components/detalle-pedidos-edit/detalle-pedidos-edit.component';
 import { ComprobantesComponent } from './components/comprobantes/comprobantes.component';
-import { ComprobantesEditComponent } from './components/comprobantes-edit/comprobantes-edit.component';
 import { ReclamosComponent } from './components/reclamos/reclamos.component';
 import { ReclamosEditComponent } from './components/reclamos-edit/reclamos-edit.component';
 import { DetalleProveedoresComponent } from './components/detalle-proveedores/detalle-proveedores.component';
@@ -25,6 +22,8 @@ import { DetalleProveedoresEditComponent } from './components/detalle-proveedore
 import { UsuariosComponent } from './components/usuarios/usuarios.component';
 import { UsuariosEditComponent } from './components/usuarios-edit/usuarios-edit.component';
 import { NuevaVentaComponent } from './components/nueva-venta/nueva-venta.component';
+import { OrdenesCompraComponent } from './components/ordenes-compra/ordenes-compra.component';
+import { OrdenCompraComponent } from './components/orden-compra/orden-compra.component';
 import { authGuard, loginGuard } from './guards/auth.guard';
 import { rolesEscribir, rolesVer } from './constants/roles';
 
@@ -46,13 +45,14 @@ const routes: Routes = [
   { path: 'proveedores', component: ProveedoresComponent, ...ver('/proveedores') },
   { path: 'proveedores/edit/:id', component: ProveedoresEditComponent, ...escribir('/proveedores') },
 
+  { path: 'ordenes-compra', component: OrdenesCompraComponent, ...ver('/ordenes-compra') },
+  { path: 'ordenes-compra/nueva', component: OrdenCompraComponent, ...escribir('/ordenes-compra') },
+  { path: 'ordenes-compra/:id', component: OrdenCompraComponent, ...ver('/ordenes-compra') },
+
   { path: 'nueva-venta', component: NuevaVentaComponent, ...ver('/nueva-venta') },
   { path: 'pedidos', component: PedidosComponent, ...ver('/pedidos') },
-  { path: 'pedidos/edit/:id', component: PedidosEditComponent, ...escribir('/pedidos') },
   { path: 'detalle-pedidos', component: DetallePedidosComponent, ...ver('/detalle-pedidos') },
-  { path: 'detalle-pedidos/edit/:pedido/:producto', component: DetallePedidosEditComponent, ...escribir('/detalle-pedidos') },
   { path: 'comprobantes', component: ComprobantesComponent, ...ver('/comprobantes') },
-  { path: 'comprobantes/edit/:id', component: ComprobantesEditComponent, ...escribir('/comprobantes') },
   { path: 'reclamos', component: ReclamosComponent, ...ver('/reclamos') },
   { path: 'reclamos/edit/:id', component: ReclamosEditComponent, ...escribir('/reclamos') },
   { path: 'detalle-proveedores', component: DetalleProveedoresComponent, ...ver('/detalle-proveedores') },

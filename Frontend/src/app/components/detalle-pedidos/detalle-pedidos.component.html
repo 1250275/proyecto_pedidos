@@ -15,7 +15,10 @@
   <div class="resumen-pedido" *ngIf="filtroPedido && pedidoActual">
     <div class="dato">
       <span class="etiqueta">Comprobante</span>
-      <span class="valor">{{ comprobanteActual }}</span>
+      <span class="valor">
+        {{ comprobanteActual?.codigo_comprobante ?? 'Sin comprobante' }}
+        <span *ngIf="anulado" class="badge text-bg-secondary ms-1">Anulado</span>
+      </span>
     </div>
     <div class="dato">
       <span class="etiqueta">Fecha y hora</span>
@@ -38,45 +41,15 @@
       <span class="valor">L {{ totalPedido | number: '1.2-2' }}</span>
     </div>
   </div>
-</section>
 
-<section class="tarjeta" *ngIf="puedeEscribir">
-  <h2 class="titulo-seccion">Agregar producto a un pedido</h2>
-  <form #f="ngForm" (ngSubmit)="AgregarValor(f)" [class.was-validated]="f.submitted" novalidate>
-    <div class="row g-3">
-      <div class="col-md-3 form-group">
-        <label for="id_pedido" class="form-label">Pedido</label>
-        <select id="id_pedido" class="form-select" [(ngModel)]="user.id_pedido" name="id_pedido" required>
-          <option [ngValue]="null" disabled>Seleccione el pedido</option>
-          <option *ngFor="let lista of Pedidolist" [ngValue]="lista.id_pedido">Pedido {{ lista.id_pedido }}</option>
-        </select>
-        <div class="invalid-feedback">Seleccione el pedido</div>
-      </div>
-      <div class="col-md-4 form-group">
-        <label for="id_producto" class="form-label">Producto</label>
-        <select id="id_producto" class="form-select" [(ngModel)]="user.id_producto" name="id_producto"
-          (ngModelChange)="calcularSubtotal()" required>
-          <option [ngValue]="null" disabled>Seleccione el producto</option>
-          <option *ngFor="let lista of Productolist" [ngValue]="lista.id_producto">
-            {{ lista.nombre }} - L {{ lista.precio_venta | number: '1.2-2' }} (stock {{ lista.stock }})
-          </option>
-        </select>
-        <div class="invalid-feedback">Seleccione el producto</div>
-      </div>
-      <div class="col-6 col-md-2 form-group">
-        <label for="cantidad" class="form-label">Cantidad</label>
-        <input type="number" id="cantidad" [(ngModel)]="user.cantidad" name="cantidad" (ngModelChange)="calcularSubtotal()"
-          class="form-control" min="1" step="1" required />
-        <div class="invalid-feedback">Mínimo 1</div>
-      </div>
-      <div class="col-6 col-md-3 form-group">
-        <label for="sub_total" class="form-label">Subtotal</label>
-        <input type="text" id="sub_total" [ngModel]="user.sub_total != null ? 'L ' + (user.sub_total | number: '1.2-2') : ''"
-          name="sub_total_vista" class="form-control" readonly />
-      </div>
-    </div>
-    <button type="submit" class="btn btn-primary mt-3">Agregar</button>
-  </form>
+  <p class="aviso anulacion" *ngIf="filtroPedido && anulado">
+    <mat-icon>block</mat-icon>
+    <span>
+      Comprobante anulado el {{ comprobanteActual.fecha_anulacion }}
+      <ng-container *ngIf="comprobanteActual.nombre_empleado_anula"> por {{ comprobanteActual.nombre_empleado_anula }}</ng-container>.
+      Motivo: {{ comprobanteActual.motivo_anulacion }}. Los productos volvieron al inventario y el total salió de la caja.
+    </span>
+  </p>
 </section>
 
 <section class="tarjeta">
@@ -91,7 +64,6 @@
           <th class="der">CANTIDAD</th>
           <th class="der">PRECIO UNITARIO</th>
           <th class="der">SUBTOTAL</th>
-          <th *ngIf="puedeEscribir" class="no-export">ACCIONES</th>
         </tr>
       </thead>
       <tbody *ngIf="detallesFiltrados | filtro: filterPost : textoBusqueda as filtrados">
@@ -101,13 +73,9 @@
           <td class="der">{{ User.cantidad }}</td>
           <td class="der">L {{ User.sub_total / User.cantidad | number: '1.2-2' }}</td>
           <td class="der fuerte">L {{ User.sub_total | number: '1.2-2' }}</td>
-          <td *ngIf="puedeEscribir" class="text-nowrap no-export">
-            <button class="btn btn-success btn-sm me-1" [routerLink]="['/detalle-pedidos/edit', User.id_pedido, User.id_producto]">Actualizar</button>
-            <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.id_pedido, User.id_producto)">Eliminar</button>
-          </td>
         </tr>
         <tr *ngIf="filtrados.length === 0">
-          <td [attr.colspan]="puedeEscribir ? 6 : 5" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
+          <td colspan="5" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
         </tr>
       </tbody>
     </table>

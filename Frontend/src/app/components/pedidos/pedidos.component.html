@@ -7,7 +7,7 @@
 
 <p class="aviso">
   <mat-icon>info</mat-icon>
-  Los pedidos se registran desde Nueva venta. Total vendido en todos los pedidos: <strong>L {{ totalVendido | number: '1.2-2' }}</strong>
+  Los pedidos se registran desde Nueva venta y no se modifican; para cancelar uno se anula su comprobante. Total vendido (sin anulados): <strong>L {{ totalVendido | number: '1.2-2' }}</strong>
 </p>
 
 <section class="tarjeta">
@@ -23,25 +23,28 @@
           <th>EMPLEADO</th>
           <th>CAJA</th>
           <th class="der">TOTAL</th>
+          <th>ESTADO</th>
           <th class="no-export">ACCIONES</th>
         </tr>
       </thead>
       <tbody *ngIf="TUser | filtro: filterPost : textoBusqueda as filtrados">
-        <tr *ngFor="let User of filtrados">
+        <tr *ngFor="let User of filtrados" [class.anulado]="User.estado === 'anulado'">
           <td><span class="chip">{{ User.id_pedido }}</span></td>
           <td class="text-nowrap">{{ User.fecha_hora }}</td>
           <td class="fuerte">{{ nombreCliente(User.dni_cliente) }}</td>
           <td>{{ nombreEmpleado(User.id_empleado) }}</td>
           <td>Caja {{ User.id_caja }}</td>
           <td class="der fuerte text-nowrap">L {{ User.total | number: '1.2-2' }}</td>
+          <td>
+            <span *ngIf="User.estado === 'anulado'; else vigente" class="badge text-bg-secondary">Anulado</span>
+            <ng-template #vigente><span class="badge text-bg-success">Vigente</span></ng-template>
+          </td>
           <td class="text-nowrap no-export">
-            <button class="btn btn-primary btn-sm me-1" routerLink="/detalle-pedidos" [queryParams]="{ pedido: User.id_pedido }">Detalle</button>
-            <button *ngIf="puedeEscribir" class="btn btn-success btn-sm me-1" [routerLink]="['/pedidos/edit', User.id_pedido]">Actualizar</button>
-            <button *ngIf="esAdmin" class="btn btn-warning btn-sm" (click)="EliminarData(User.id_pedido)">Eliminar</button>
+            <button class="btn btn-primary btn-sm" routerLink="/detalle-pedidos" [queryParams]="{ pedido: User.id_pedido }">Detalle</button>
           </td>
         </tr>
         <tr *ngIf="filtrados.length === 0">
-          <td colspan="7" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
+          <td colspan="8" class="vacio">{{ filterPost ? 'Sin resultados para la búsqueda' : 'No hay registros' }}</td>
         </tr>
       </tbody>
     </table>

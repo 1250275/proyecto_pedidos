@@ -48,8 +48,8 @@ export class ProductosComponent implements OnInit {
       alert('El precio de venta no puede ser menor que el precio de compra');
       return;
     }
-    delete this.user.id_producto;
-    this.Data.save(this.user, '/products').subscribe({
+    const { id_producto, stock, ...nuevo } = this.user;
+    this.Data.save(nuevo, '/products').subscribe({
       next: () => {
         alert('Registro Almacenado');
         f.resetForm();

@@ -70,11 +70,48 @@ export interface pedido {
   dni_cliente?: string | null;
   id_empleado?: number | null;
   id_caja?: number | null;
+  codigo_comprobante?: string | null;
+  estado?: 'emitido' | 'anulado' | null;
 }
 
 export interface comprobante {
   codigo_comprobante?: string | null;
   id_pedido?: number | null;
+  estado?: 'emitido' | 'anulado' | null;
+  fecha_anulacion?: string | null;
+  motivo_anulacion?: string | null;
+  id_empleado_anula?: number | null;
+  nombre_empleado_anula?: string | null;
+}
+
+export interface detalle_orden_compra {
+  id_producto: number | null;
+  nombre?: string;
+  marca?: string | null;
+  stock?: number;
+  cantidad: number | null;
+  precio_compra: number | null;
+  sub_total?: number | string;
+}
+
+export interface orden_compra {
+  id_orden_compra?: number | null;
+  id_proveedor?: number | null;
+  nombre_proveedor?: string;
+  id_empleado?: number | null;
+  nombre_empleado?: string;
+  fecha_creacion?: string;
+  estado?: 'pendiente' | 'recibida' | 'anulada';
+  total?: number | string;
+  observaciones?: string | null;
+  fecha_recepcion?: string | null;
+  id_empleado_recibe?: number | null;
+  nombre_empleado_recibe?: string | null;
+  fecha_anulacion?: string | null;
+  motivo_anulacion?: string | null;
+  productos?: number;
+  unidades?: number;
+  detalle?: detalle_orden_compra[];
 }
 
 export interface detalle_pedido {

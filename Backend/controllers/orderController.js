@@ -6,11 +6,14 @@ const controller = {};
 
 const RECEIPT_PREFIX = '000-001-01-';
 
+const selectOrders =
+    'select p.*, c.codigo_comprobante, c.estado from pedido p left join comprobante c on c.id_pedido = p.id_pedido';
+
 // Listar todos los registros
 controller.list = (req, res) => {
     req.getConnection((error, conn) => {
         if (error) return res.status(500).json(error);
-        conn.query('select * from pedido', (err, orders) => {
+        conn.query(selectOrders + ' order by p.id_pedido', (err, orders) => {
             if (err) return res.status(500).json(err);
             res.json(orders);
         });
@@ -22,50 +25,11 @@ controller.edit = (req, res) => {
     const { id } = req.params;
     req.getConnection((error, conn) => {
         if (error) return res.status(500).json(error);
-        conn.query('select * from pedido where id_pedido = ?', [id], (err, order) => {
+        conn.query(selectOrders + ' where p.id_pedido = ?', [id], (err, order) => {
             if (err) return res.status(500).json(err);
             if (order.length === 0) return res.status(404).json({ message: "Registro no encontrado" });
             res.json(order[0]);
         });
-    });
-};
-
-// Actualizar un registro: si cambia la caja, el total del pedido pasa a la nueva caja
-controller.update = (req, res) => {
-    const { id } = req.params;
-    const { total, id_pedido, ...newOrder } = req.body;
-    if (Object.keys(newOrder).length === 0) {
-        return res.status(400).json({ message: "Debe enviar al menos uno de: dni_cliente, id_empleado, id_caja" });
-    }
-
-    runTransaction(req, res, async (db) => {
-        const [orders] = await db.query('select total, id_caja from pedido where id_pedido = ? for update', [id]);
-        if (orders.length === 0) throw new HttpError(404, "Registro no encontrado");
-        const order = orders[0];
-        await db.query('update pedido set ? where id_pedido = ?', [newOrder, id]);
-        if (newOrder.id_caja !== undefined && Number(newOrder.id_caja) !== order.id_caja) {
-            await adjustDrawer(db, order.id_caja, -order.total);
-            await adjustDrawer(db, newOrder.id_caja, order.total);
-        }
-        return { message: "Registro Actualizado" };
-    });
-};
-
-// Eliminar un registro: devuelve el stock de sus productos y resta su total de la caja
-controller.delete = (req, res) => {
-    const { id } = req.params;
-
-    runTransaction(req, res, async (db) => {
-        const [orders] = await db.query('select total, id_caja from pedido where id_pedido = ? for update', [id]);
-        if (orders.length === 0) throw new HttpError(404, "Registro no encontrado");
-        await db.query(
-            'update producto p join detalle_pedido d on d.id_producto = p.id_producto ' +
-            'set p.stock = p.stock + d.cantidad where d.id_pedido = ?',
-            [id]
-        );
-        await db.query('delete from pedido where id_pedido = ?', [id]);
-        await adjustDrawer(db, orders[0].id_caja, -orders[0].total);
-        return { message: "Registro Eliminado" };
     });
 };
 

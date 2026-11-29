@@ -1,3 +1,5 @@
+const { deleteIfUnused } = require('../utils/references');
+
 const controller = {};
 
 // Listar todos los registros
@@ -24,9 +26,10 @@ controller.edit = (req, res) => {
     });
 };
 
-// Insertar un registro
+// Insertar un registro: el stock inicia en 0 y solo cambia con órdenes de compra y ventas
 controller.save = (req, res) => {
-    const data = req.body;
+    const { id_producto, stock, ...data } = req.body;
+    data.stock = 0;
     req.getConnection((error, conn) => {
         if (error) return res.status(500).json(error);
         conn.query('insert into producto set ?', [data], (err, result) => {
@@ -36,10 +39,13 @@ controller.save = (req, res) => {
     });
 };
 
-// Actualizar un registro
+// Actualizar un registro (el stock no se edita a mano)
 controller.update = (req, res) => {
     const { id } = req.params;
-    const newProduct = req.body;
+    const { id_producto, stock, ...newProduct } = req.body;
+    if (Object.keys(newProduct).length === 0) {
+        return res.status(400).json({ message: "Debe enviar al menos un campo para actualizar (el stock no se edita a mano)" });
+    }
     req.getConnection((error, conn) => {
         if (error) return res.status(500).json(error);
         conn.query('update producto set ? where id_producto = ?', [newProduct, id], (err, result) => {
@@ -50,17 +56,7 @@ controller.update = (req, res) => {
     });
 };
 
-// Eliminar un registro
-controller.delete = (req, res) => {
-    const { id } = req.params;
-    req.getConnection((error, conn) => {
-        if (error) return res.status(500).json(error);
-        conn.query('delete from producto where id_producto = ?', [id], (err, result) => {
-            if (err) return res.status(500).json(err);
-            if (result.affectedRows === 0) return res.status(404).json({ message: "Registro no encontrado" });
-            res.json({ message: "Registro Eliminado" });
-        });
-    });
-};
+// Eliminar un registro (solo si ninguna otra tabla lo usa)
+controller.delete = (req, res) => deleteIfUnused(req, res, { table: 'producto', key: 'id_producto', label: 'este producto' });
 
 module.exports = controller;

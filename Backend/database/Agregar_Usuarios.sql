@@ -16,7 +16,7 @@ CREATE TABLE usuarios (
     id_empleado         INT UNSIGNED        NOT NULL,
     nombre_usuario      VARCHAR(50)         NOT NULL,
     contrasena_hash     VARCHAR(255)        NOT NULL,   -- hash bcrypt, nunca texto plano
-    rol                 ENUM('Administrador','Cajero','Bodeguero') NOT NULL,
+    rol                 ENUM('Administrador','Cajero','Bodeguero','Comprador') NOT NULL,
     estado              ENUM('activo','inactivo','bloqueado')      NOT NULL DEFAULT 'activo',
     intentos_fallidos   TINYINT UNSIGNED    NOT NULL DEFAULT 0,
     bloqueado_hasta     DATETIME            NULL,       -- bloqueo temporal por intentos fallidos

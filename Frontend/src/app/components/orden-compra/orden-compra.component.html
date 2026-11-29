@@ -1,0 +1,152 @@
+<app-encabezado [titulo]="titulo" volver="/ordenes-compra">
+  <span *ngIf="!esNueva" class="badge estado"
+    [ngClass]="orden.estado === 'pendiente' ? 'text-bg-warning' : orden.estado === 'recibida' ? 'text-bg-success' : 'text-bg-secondary'">
+    {{ orden.estado === 'pendiente' ? 'Pendiente' : orden.estado === 'recibida' ? 'Recibida' : 'Anulada' }}
+  </span>
+</app-encabezado>
+
+<section class="tarjeta" *ngIf="!esNueva">
+  <div class="resumen">
+    <div class="dato">
+      <span class="etiqueta">Proveedor</span>
+      <span class="valor">{{ orden.nombre_proveedor }}</span>
+    </div>
+    <div class="dato">
+      <span class="etiqueta">Registrada</span>
+      <span class="valor">{{ orden.fecha_creacion }}</span>
+      <span class="tenue small">{{ orden.nombre_empleado }}</span>
+    </div>
+    <div class="dato" *ngIf="orden.fecha_recepcion">
+      <span class="etiqueta">Recibida</span>
+      <span class="valor">{{ orden.fecha_recepcion }}</span>
+      <span class="tenue small">{{ orden.nombre_empleado_recibe }}</span>
+    </div>
+    <div class="dato total">
+      <span class="etiqueta">Total ({{ unidades }} unidades)</span>
+      <span class="valor">L {{ total | number: '1.2-2' }}</span>
+    </div>
+  </div>
+
+  <p class="aviso anulacion" *ngIf="orden.estado === 'anulada'">
+    <mat-icon>block</mat-icon>
+    <span>Anulada el {{ orden.fecha_anulacion }}. Motivo: {{ orden.motivo_anulacion }}</span>
+  </p>
+  <p class="aviso anulacion" *ngIf="orden.estado === 'recibida'">
+    <mat-icon>inventory</mat-icon>
+    <span>La mercadería de esta orden ya ingresó al inventario. Ya no se puede modificar.</span>
+  </p>
+</section>
+
+<section class="tarjeta" *ngIf="editable">
+  <h2 class="titulo-seccion">Datos de la orden</h2>
+  <div class="row g-3">
+    <div class="col-md-5">
+      <label for="proveedor" class="form-label">Proveedor</label>
+      <select id="proveedor" class="form-select" [(ngModel)]="orden.id_proveedor" (ngModelChange)="cambiarProveedor()"
+        [class.is-invalid]="intentoGuardar && !orden.id_proveedor">
+        <option [ngValue]="null" disabled>Seleccione el proveedor</option>
+        <option *ngFor="let p of Proveedorlist" [ngValue]="p.id_proveedor">{{ p.nombre }}</option>
+      </select>
+      <div class="invalid-feedback">Seleccione el proveedor</div>
+    </div>
+    <div class="col-md-7">
+      <label for="observaciones" class="form-label">Observaciones</label>
+      <input id="observaciones" type="text" class="form-control" maxlength="300" [(ngModel)]="orden.observaciones"
+        placeholder="Opcional" />
+    </div>
+  </div>
+
+  <h2 class="titulo-seccion mt-4">Agregar producto</h2>
+  <p class="tenue small mb-2" *ngIf="!orden.id_proveedor">Seleccione primero el proveedor para ver los productos que vende.</p>
+  <div class="row g-3 align-items-end" *ngIf="orden.id_proveedor">
+    <div class="col-md-5">
+      <label for="producto" class="form-label">Producto</label>
+      <select id="producto" class="form-select" [(ngModel)]="nueva.id_producto" (ngModelChange)="elegirProducto()">
+        <option [ngValue]="null" disabled>
+          {{ productosDelProveedor.length ? 'Seleccione el producto' : 'No hay más productos de este proveedor' }}
+        </option>
+        <option *ngFor="let p of productosDelProveedor" [ngValue]="p.id_producto">
+          {{ p.nombre }} - L {{ p.precio_proveedor | number: '1.2-2' }} (stock {{ p.stock }})
+        </option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="cantidad" class="form-label">Cantidad</label>
+      <input id="cantidad" type="number" class="form-control" min="1" step="1" [(ngModel)]="nueva.cantidad" />
+    </div>
+    <div class="col-6 col-md-3">
+      <label for="precio" class="form-label">Precio de compra</label>
+      <input id="precio" type="number" class="form-control" min="0" step="0.01" [(ngModel)]="nueva.precio_compra" />
+    </div>
+    <div class="col-md-2">
+      <button type="button" class="btn btn-primary w-100" (click)="Agregar()">Agregar</button>
+    </div>
+  </div>
+</section>
+
+<section class="tarjeta">
+  <h2 class="titulo-seccion">Productos de la orden</h2>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>PRODUCTO</th>
+          <th class="der">STOCK ACTUAL</th>
+          <th class="der">CANTIDAD</th>
+          <th class="der">PRECIO COMPRA</th>
+          <th class="der">SUBTOTAL</th>
+          <th *ngIf="editable"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let l of lineas">
+          <td class="fuerte">
+            {{ l.nombre ?? producto(l.id_producto)?.nombre }}
+            <span class="tenue small d-block">{{ l.marca ?? producto(l.id_producto)?.marca }}</span>
+          </td>
+          <td class="der">{{ producto(l.id_producto)?.stock ?? l.stock }}</td>
+          <td class="der">
+            <input *ngIf="editable; else verCantidad" type="number" class="form-control form-control-sm numero" min="1" step="1"
+              [(ngModel)]="l.cantidad" [class.is-invalid]="!(l.cantidad! >= 1)" [attr.aria-label]="'Cantidad de ' + l.nombre" />
+            <ng-template #verCantidad>{{ l.cantidad }}</ng-template>
+          </td>
+          <td class="der">
+            <input *ngIf="editable; else verPrecio" type="number" class="form-control form-control-sm numero" min="0" step="0.01"
+              [(ngModel)]="l.precio_compra" [class.is-invalid]="l.precio_compra == null || l.precio_compra < 0"
+              [attr.aria-label]="'Precio de ' + l.nombre" />
+            <ng-template #verPrecio>L {{ l.precio_compra | number: '1.2-2' }}</ng-template>
+          </td>
+          <td class="der fuerte text-nowrap">L {{ subtotal(l) | number: '1.2-2' }}</td>
+          <td *ngIf="editable" class="text-end">
+            <button type="button" class="btn btn-link btn-sm text-muted p-0" (click)="Quitar(l.id_producto)" aria-label="Quitar">
+              <mat-icon>close</mat-icon>
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="lineas.length === 0">
+          <td [attr.colspan]="editable ? 6 : 5" class="vacio">Todavía no hay productos en la orden</td>
+        </tr>
+      </tbody>
+      <tfoot *ngIf="lineas.length">
+        <tr>
+          <td colspan="2" class="fuerte">Total</td>
+          <td class="der fuerte">{{ unidades }}</td>
+          <td></td>
+          <td class="der fuerte text-nowrap">L {{ total | number: '1.2-2' }}</td>
+          <td *ngIf="editable"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div class="acciones">
+    <button *ngIf="editable" type="button" class="btn btn-success" (click)="Guardar()" [disabled]="guardando">
+      {{ guardando ? 'Guardando...' : esNueva ? 'Registrar orden' : 'Guardar cambios' }}
+    </button>
+    <button *ngIf="puedeRecibir && !esNueva && orden.estado === 'pendiente'" type="button" class="btn btn-primary" (click)="Recibir()">
+      Recibir mercadería
+    </button>
+    <button *ngIf="!esNueva && puedeAnular" type="button" class="btn btn-warning" (click)="Anular()">Anular orden</button>
+    <a routerLink="/ordenes-compra" class="btn btn-outline-secondary">{{ editable ? 'Cancelar' : 'Volver' }}</a>
+  </div>
+</section>

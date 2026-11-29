@@ -9,14 +9,12 @@ const ROLES = require('../constants/roles');
 // Todas las rutas requieren sesión iniciada
 router.use(authenticate);
 
-// Roles que pueden insertar y actualizar (eliminar es solo para el administrador)
-const canWrite = authorize(ROLES.ADMIN, ROLES.CASHIER);
-const canDelete = authorize(ROLES.ADMIN);
+// Los comprobantes no se editan ni se eliminan: solo el administrador los anula
+const canVoid = authorize(ROLES.ADMIN);
 
 // Rutas de la tabla comprobante
-router.get('/', receiptController.list);                       // listar todos (todos los roles)
-router.delete('/:id', canDelete, receiptController.delete);    // eliminar por id
-router.get('/:id', receiptController.edit);                    // obtener por id (todos los roles)
-router.post('/:id', canWrite, receiptController.update);       // actualizar por id
+router.get('/', receiptController.list);                        // listar todos (todos los roles)
+router.post('/:id/void', canVoid, receiptController.void);      // anular (devuelve stock y dinero)
+router.get('/:id', receiptController.edit);                     // obtener por id (todos los roles)
 
 module.exports = router;

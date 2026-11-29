@@ -16,7 +16,8 @@ INSERT INTO empleado (id_empleado, nombre, apellidos, dni, email, cargo, fecha_i
 (2, 'Ana',     'López Zelaya',     '0801199222222', 'ana.lopez@tienda.hn',     'Cajero',        '2021-06-15', '1992-09-22'),
 (3, 'José',    'Martínez Flores',  '0501199533333', 'jose.martinez@tienda.hn', 'Cajero',        '2022-01-10', '1995-02-03'),
 (4, 'María',   'Hernández Castro', '0801199744444', 'maria.hernandez@tienda.hn','Cajero',       '2023-08-01', '1997-11-30'),
-(5, 'Luis',    'Ramírez Pineda',   '1804199055555', 'luis.ramirez@tienda.hn',  'Bodeguero',     '2020-02-20', '1990-07-08');
+(5, 'Luis',    'Ramírez Pineda',   '1804199055555', 'luis.ramirez@tienda.hn',  'Bodeguero',     '2020-02-20', '1990-07-08'),
+(6, 'Patricia','Suazo Medina',     '0801199366666', 'patricia.suazo@tienda.hn','Comprador',     '2024-04-15', '1993-04-18');
 
 -- ---------------------------------------------------------------------
 -- Cajas (monto = fondo inicial L. 1,000 + ventas registradas; cada una asignada a un cajero)
@@ -144,6 +145,22 @@ INSERT INTO detalle_proveedores (id_producto, id_proveedor, precio_proveedor) VA
 (9, 4, 35.00),
 (10, 3, 32.00);
 
+-- Órdenes de compra (total = suma de sus sub_total)
+INSERT INTO orden_compra (id_orden_compra, id_proveedor, id_empleado, fecha_creacion, estado, total, observaciones, fecha_recepcion, id_empleado_recibe) VALUES
+(1, 1, 6, '2026-11-02 09:00:00', 'recibida',  9330.00, 'Reabastecimiento de granos y abarrotes', '2026-11-04 10:30:00', 5),
+(2, 4, 1, '2026-11-10 08:15:00', 'recibida',  2604.00, 'Lácteos y bebidas',                      '2026-11-11 14:00:00', 5),
+(3, 3, 6, '2026-11-25 11:00:00', 'pendiente', 3348.00, 'Pedido semanal',                         NULL,                  NULL);
+
+INSERT INTO detalle_orden_compra (id_orden_compra, id_producto, cantidad, precio_compra, sub_total) VALUES
+(1, 1, 50, 85.00, 4250.00),
+(1, 2, 60, 38.00, 2280.00),
+(1, 4, 40, 70.00, 2800.00),
+(2, 6, 48, 28.00, 1344.00),
+(2, 9, 36, 35.00, 1260.00),
+(3, 3, 24, 62.00, 1488.00),
+(3, 7, 50, 18.00,  900.00),
+(3, 10, 30, 32.00, 960.00);
+
 -- ---------------------------------------------------------------------
 -- Usuarios (contraseña guardada como hash bcrypt, costo 10)
 --   Credenciales de prueba:
@@ -152,13 +169,15 @@ INSERT INTO detalle_proveedores (id_producto, id_proveedor, precio_proveedor) VA
 --   jmartinez  / Cajero02*    (Cajero)
 --   mhernandez / Cajero03*    (Cajero)
 --   lramirez   / Bodega01*    (Bodeguero)
+--   psuazo     / Compras01*   (Comprador)
 -- ---------------------------------------------------------------------
 INSERT INTO usuarios (id_usuario, id_empleado, nombre_usuario, contrasena_hash, rol, estado) VALUES
 (1, 1, 'cmejia',     '$2a$10$uwyKD7Z3akPaAGOi0FaKe.o/aFIzgcA1MNpJaAyeFKa6rtivGxIhi', 'Administrador', 'activo'),
 (2, 2, 'alopez',     '$2a$10$keQQaWl07addBoYrjDE6K.zTucAYWC5sTZ4OgOLFL5gUniIs3KcuC', 'Cajero',        'activo'),
 (3, 3, 'jmartinez',  '$2a$10$/.saaYsVAGBUtu8wieQf..5g/thWs5mOVq8g59IundiQpBDacy/h.', 'Cajero',        'activo'),
 (4, 4, 'mhernandez', '$2a$10$ckhxsEoHYq6j92fw0nJrHe2VmNJomMRz4scW4T7zECZ1YuZvB1CGG', 'Cajero',        'activo'),
-(5, 5, 'lramirez',   '$2a$10$SKuFfGbC1v.EkEKyWJxDzOoPuq.3rvnLXEsDXImcb15cCFcgeMdmS', 'Bodeguero',     'activo');
+(5, 5, 'lramirez',   '$2a$10$SKuFfGbC1v.EkEKyWJxDzOoPuq.3rvnLXEsDXImcb15cCFcgeMdmS', 'Bodeguero',     'activo'),
+(6, 6, 'psuazo',     '$2b$10$n3yNdU0hMc3piqdhUsgG2ekhGJY/TfPaUmRy2Ry6I2l4CqyDydimC', 'Comprador',     'activo');
 
 COMMIT;
 

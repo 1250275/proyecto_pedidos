@@ -16,6 +16,7 @@ Sistema de pedidos para la base de datos `bd_tienda`:
 1. Ejecutar en MySQL `Backend/database/Estructura_DB.sql` y luego `Backend/database/Ingresar_Datos.sql`.
    - Si la base ya existía antes de agregar usuarios, basta con ejecutar `Backend/database/Agregar_Usuarios.sql` y luego `ALTER TABLE empleado DROP COLUMN credencial;`.
    - Si la base se creó antes de asignar las cajas a empleados y del bloqueo temporal, ejecutar `Backend/database/Actualizar_Cajas_Bloqueo.sql` (agrega `caja.id_empleado` y `usuarios.bloqueado_hasta` sin borrar datos).
+   - Si la base se creó antes de las órdenes de compra y la anulación de comprobantes, ejecutar `Backend/database/Actualizar_Compras_Anulacion.sql` (crea `orden_compra` y `detalle_orden_compra`, agrega el estado de anulación a `comprobante` cambia las llaves foráneas a `RESTRICT` y agrega el rol Comprador con su usuario de prueba, sin borrar datos).
 2. En `Backend/`, copiar `.env.template` como `.env` y completar los valores (incluido un `JWT_SECRET` largo y aleatorio).
 3. `npm install`
 4. `npm run dev` (con nodemon) o `npm start`
@@ -45,7 +46,7 @@ Para generar la versión de producción: `npm run build` (queda en `Frontend/dis
 
 - `POST /api/auth/login` guarda el JWT (`id_usuario` y `rol`) en la cookie `httpOnly` `token`.
 - Todas las demás rutas requieren sesión. El frontend debe enviar las peticiones con `withCredentials: true`.
-- Roles fijos: **Administrador**, **Cajero** y **Bodeguero**. Cada rol ve y modifica solo sus módulos (ver la tabla); eliminar y administrar usuarios es solo para el Administrador.
+- Roles fijos: **Administrador**, **Cajero**, **Bodeguero** y **Comprador**. Cada rol ve y modifica solo sus módulos (ver la tabla); eliminar y administrar usuarios es solo para el Administrador.
 
 Usuarios de prueba:
 
@@ -56,16 +57,18 @@ Usuarios de prueba:
 | `jmartinez` | `Cajero02*` | Cajero |
 | `mhernandez` | `Cajero03*` | Cajero |
 | `lramirez` | `Bodega01*` | Bodeguero |
+| `psuazo` | `Compras01*` | Comprador |
 
 Accesos por rol (el menú y las rutas del frontend solo muestran lo que cada rol puede ver):
 
 | Rol | Ve | Agrega y actualiza |
 |---|---|---|
-| **Administrador** | Todo | Todo; también es el único que elimina |
-| **Cajero** | Ventas completo (Nueva venta, Pedidos, Detalle de pedidos, Comprobantes, Reclamos) y Clientes | Ventas y Clientes |
-| **Bodeguero** | Inventario (Productos, Proveedores, Detalle de proveedores) y el registro de ventas (Pedidos, Detalle de pedidos, Comprobantes) | Nada: solo consulta |
+| **Administrador** | Todo | Todo; también es el único que elimina y anula comprobantes |
+| **Cajero** | Ventas completo (Nueva venta, Pedidos, Detalle de pedidos, Comprobantes, Reclamos) y Clientes | Ventas (desde Nueva venta), Reclamos y Clientes |
+| **Bodeguero** | Inventario (Productos, Proveedores, Detalle de proveedores, Órdenes de compra) y el registro de ventas (Pedidos, Detalle de pedidos, Comprobantes) | Solo recibe la mercadería de las órdenes de compra; lo demás solo consulta |
+| **Comprador** | Órdenes de compra (y en el inicio, los productos con stock bajo y las compras pendientes) | Registra, modifica y anula órdenes de compra pendientes |
 
-Administración (Empleados, Cajas y Usuarios) es solo para el Administrador. Los pedidos y comprobantes solo se crean al registrar una venta en **Nueva venta**.
+Administración (Empleados, Cajas y Usuarios) es solo para el Administrador. Los pedidos y comprobantes solo se crean al registrar una venta en **Nueva venta** y no se editan ni se eliminan.
 
 ## Frontend
 
@@ -78,10 +81,14 @@ Angular 21 con `NgModule` (proyecto creado con `ng new Frontend --standalone=fal
 - **Cajas por empleado**: cada caja se asigna a un empleado en Cajas. En Nueva venta el Cajero vende siempre en su caja (no puede elegir otra); el Administrador puede elegir cualquiera.
 - **Menú responsive** (`mat-menu`) con las opciones permitidas para el rol del usuario.
 - **Panel de inicio** según el rol: ventas del mes y de hoy, ticket promedio, gráfica de ventas de los últimos 30 días, productos más vendidos, últimas ventas, unidades y valor del inventario, productos con stock bajo y dinero en cajas (solo Administrador).
-- **CRUD de las tablas**: formulario para agregar, tabla con botones Actualizar y Eliminar según el rol, y un componente `-edit` por tabla. Pedidos y Comprobantes no tienen formulario de alta: se crean desde Nueva venta.
+- **CRUD de las tablas**: formulario para agregar, tabla con botones Actualizar y Eliminar según el rol, y un componente `-edit` por tabla. Pedidos, Detalle de pedidos y Comprobantes son solo consulta: se crean desde Nueva venta.
+- **No se elimina lo que está relacionado**: antes de eliminar un cliente, empleado, caja, producto o proveedor, el backend revisa si otro registro lo usa y responde, por ejemplo, "No se puede eliminar este cliente porque tiene 1 pedido y 1 reclamo." En la base todas las llaves foráneas son `ON DELETE RESTRICT`.
 - **Listas desplegables** para las llaves foráneas (cliente, empleado, caja, pedido, producto, proveedor, rol). En las tablas se muestran los nombres en lugar de los códigos.
 - **Nueva venta (carrito de compras)**, para Administrador y Cajero: catálogo de productos con buscador y filtro por categoría, carrito con cantidades limitadas al stock (se conserva al recargar la página), cliente, caja, efectivo recibido y cambio. Al confirmar, `POST /api/orders/checkout` registra en una sola transacción el pedido, su detalle, el comprobante, el descuento de stock y la suma a la caja. Después se puede imprimir el ticket en PDF (80 mm).
-- **Pedidos y Comprobantes**: al seleccionar un comprobante (o el botón Detalle de un pedido) se abre el detalle del pedido con su comprobante, cliente, empleado, caja y total. El backend calcula el subtotal y el total del pedido, descuenta el stock de cada producto y mantiene el dinero de la caja: cualquier cambio en el total del pedido (agregar, cambiar o quitar productos, eliminar el pedido o cambiarlo de caja) se suma o se resta en su caja.
+- **Pedidos y Comprobantes**: al seleccionar un comprobante (o el botón Detalle de un pedido) se abre el detalle del pedido con su comprobante, cliente, empleado, caja y total.
+- **Anular comprobante** (solo Administrador): los comprobantes no se editan ni se eliminan. Si un pedido se cancela después de facturarse, el botón **Anular** pide el motivo y, en una transacción, devuelve los productos al inventario, resta el total de la caja y marca el comprobante como anulado (con fecha, motivo y quién lo anuló). El pedido queda como historial y el panel de inicio ya no lo cuenta como venta.
+- **Órdenes de compra**: es la única forma de que entren productos al inventario. El **Comprador** elige el proveedor, agrega los productos que ese proveedor vende (según Detalle de proveedores, con su precio sugerido) y registra la orden como **pendiente**. Al llegar la mercadería, el **Bodeguero** pulsa **Recibir** y cada cantidad se suma al stock; así quien compra no es quien da entrada a la mercadería. Una orden pendiente se puede modificar o anular; una recibida solo la anula el Administrador, y eso retira del stock lo que había ingresado.
+- **Stock controlado**: en Productos el stock es de solo lectura. Un producto nuevo inicia en 0, sube al recibir órdenes de compra y baja con cada venta.
 - **Buscador** en cada tabla (pipe `filtro`), sin distinguir mayúsculas ni tildes.
 - **Exportar a Excel** (`xlsx`) y **Descargar PDF** (`jspdf` + `html2canvas`) de lo que se ve en la tabla, sin la columna de acciones.
 - Validación de formularios con Bootstrap y mensajes de error del backend (permisos, registros duplicados, registros en uso, stock insuficiente).
@@ -103,6 +110,7 @@ Angular 21 con `NgModule` (proyecto creado con `ng new Frontend --standalone=fal
 | `components/barra-tabla` | Buscador y botones de Excel y PDF que usan todas las tablas |
 | `components/encabezado` | Título de cada pantalla con su sección, total de registros y botón Volver |
 | `components/<tabla>` y `components/<tabla>-edit` | Listado con formulario y pantalla de actualizar de cada tabla |
+| `components/ordenes-compra`, `orden-compra` | Listado de órdenes de compra y pantalla para registrar, modificar, recibir o anular una orden |
 
 Los colores están definidos como variables en `src/styles.css` (principal `#AA0E1B`, encabezado de tabla `#F26440`, filas `#FDEFED`, éxito `#2D8B76`, warning `#AD2B0B`).
 
@@ -123,9 +131,10 @@ La documentación completa de cada endpoint (esquemas, acceso por rol, ejemplos 
 | Productos | `/api/products` |
 | Proveedores | `/api/suppliers` |
 | Pedidos | `/api/orders` (se crean con `POST /api/orders/checkout`, desde el carrito) |
-| Comprobantes | `/api/receipts` |
+| Comprobantes | `/api/receipts` (anular: `POST /api/receipts/:id/void`) |
 | Reclamos | `/api/complaints` |
 | Detalle de pedidos | `/api/order-details/:orderId/:productId` |
 | Detalle de proveedores | `/api/product-suppliers/:productId/:supplierId` |
+| Órdenes de compra | `/api/purchase-orders` (`/:id/receive` recibir, `/:id/void` anular) |
 
-Las tablas siguen el patrón del curso: `GET /` listar, `GET /:id` obtener, `POST /` insertar, `POST /:id` actualizar y `DELETE /:id` eliminar.
+Las tablas siguen el patrón del curso: `GET /` listar, `GET /:id` obtener, `POST /` insertar, `POST /:id` actualizar y `DELETE /:id` eliminar. Pedidos, comprobantes, detalle de pedidos y órdenes de compra no tienen `DELETE`.

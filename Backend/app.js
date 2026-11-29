@@ -33,6 +33,7 @@ const receiptRoutes = require('./routes/receipt');
 const orderDetailRoutes = require('./routes/orderDetail');
 const complaintRoutes = require('./routes/complaint');
 const productSupplierRoutes = require('./routes/productSupplier');
+const purchaseOrderRoutes = require('./routes/purchaseOrder');
 
 app.set('port', process.env.PORT || 3000);
 
@@ -69,6 +70,7 @@ app.use('/api/receipts', receiptRoutes);
 app.use('/api/order-details', orderDetailRoutes);
 app.use('/api/complaints', complaintRoutes);
 app.use('/api/product-suppliers', productSupplierRoutes);
+app.use('/api/purchase-orders', purchaseOrderRoutes);
 
 // iniciar el servidor
 app.listen(app.get('port'), () => {

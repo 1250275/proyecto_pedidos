@@ -28,13 +28,10 @@ import { ProductosEditComponent } from './components/productos-edit/productos-ed
 import { ProveedoresComponent } from './components/proveedores/proveedores.component';
 import { ProveedoresEditComponent } from './components/proveedores-edit/proveedores-edit.component';
 import { PedidosComponent } from './components/pedidos/pedidos.component';
-import { PedidosEditComponent } from './components/pedidos-edit/pedidos-edit.component';
 import { ComprobantesComponent } from './components/comprobantes/comprobantes.component';
-import { ComprobantesEditComponent } from './components/comprobantes-edit/comprobantes-edit.component';
 import { ReclamosComponent } from './components/reclamos/reclamos.component';
 import { ReclamosEditComponent } from './components/reclamos-edit/reclamos-edit.component';
 import { DetallePedidosComponent } from './components/detalle-pedidos/detalle-pedidos.component';
-import { DetallePedidosEditComponent } from './components/detalle-pedidos-edit/detalle-pedidos-edit.component';
 import { DetalleProveedoresComponent } from './components/detalle-proveedores/detalle-proveedores.component';
 import { DetalleProveedoresEditComponent } from './components/detalle-proveedores-edit/detalle-proveedores-edit.component';
 import { UsuariosComponent } from './components/usuarios/usuarios.component';
@@ -43,6 +40,8 @@ import { FiltroPipe } from './pipes/filtro.pipe';
 import { BarraTablaComponent } from './components/barra-tabla/barra-tabla.component';
 import { NuevaVentaComponent } from './components/nueva-venta/nueva-venta.component';
 import { EncabezadoComponent } from './components/encabezado/encabezado.component';
+import { OrdenesCompraComponent } from './components/ordenes-compra/ordenes-compra.component';
+import { OrdenCompraComponent } from './components/orden-compra/orden-compra.component';
 
 @NgModule({
   declarations: [
@@ -61,13 +60,10 @@ import { EncabezadoComponent } from './components/encabezado/encabezado.componen
     ProveedoresComponent,
     ProveedoresEditComponent,
     PedidosComponent,
-    PedidosEditComponent,
     ComprobantesComponent,
-    ComprobantesEditComponent,
     ReclamosComponent,
     ReclamosEditComponent,
     DetallePedidosComponent,
-    DetallePedidosEditComponent,
     DetalleProveedoresComponent,
     DetalleProveedoresEditComponent,
     UsuariosComponent,
@@ -76,6 +72,8 @@ import { EncabezadoComponent } from './components/encabezado/encabezado.componen
     BarraTablaComponent,
     NuevaVentaComponent,
     EncabezadoComponent,
+    OrdenesCompraComponent,
+    OrdenCompraComponent,
   ],
   imports: [
     BrowserModule,
