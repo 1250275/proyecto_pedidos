@@ -1,5 +1,5 @@
-<app-encabezado seccion="Inventario" titulo="Órdenes de compra" icono="local_shipping" [total]="contar('pendiente')"
-  etiqueta="pendientes de recibir">
+<app-encabezado seccion="Inventario" titulo="Órdenes de compra" icono="local_shipping" [total]="contar('pendiente') + contar('aprobada')"
+  etiqueta="en curso">
   <a *ngIf="puedeEscribir" routerLink="/ordenes-compra/nueva" class="btn btn-primary btn-cta">
     <mat-icon>add</mat-icon>
     Nueva orden
@@ -8,8 +8,8 @@
 
 <p class="aviso">
   <mat-icon>info</mat-icon>
-  Los productos ingresan al inventario cuando se recibe la orden de compra. Por recibir:
-  <strong>L {{ totalPendiente | number: '1.2-2' }}</strong>
+  <span>El administrador aprueba cada orden revisando los precios de venta; después se recibe la mercadería. En curso:
+  <strong>L {{ totalPendiente | number: '1.2-2' }}</strong></span>
 </p>
 
 <div class="estados mb-3">
@@ -17,7 +17,10 @@
     Todas <span>{{ TUser.length }}</span>
   </button>
   <button type="button" class="btn btn-sm" [class.activo]="estado === 'pendiente'" (click)="estado = 'pendiente'">
-    Pendientes <span>{{ contar('pendiente') }}</span>
+    Por aprobar <span>{{ contar('pendiente') }}</span>
+  </button>
+  <button type="button" class="btn btn-sm" [class.activo]="estado === 'aprobada'" (click)="estado = 'aprobada'">
+    Por recibir <span>{{ contar('aprobada') }}</span>
   </button>
   <button type="button" class="btn btn-sm" [class.activo]="estado === 'recibida'" (click)="estado = 'recibida'">
     Recibidas <span>{{ contar('recibida') }}</span>
@@ -53,15 +56,17 @@
           <td class="der text-nowrap">{{ o.productos }} ({{ o.unidades }} u.)</td>
           <td class="der fuerte text-nowrap">L {{ o.total | number: '1.2-2' }}</td>
           <td>
-            <span class="badge" [ngClass]="o.estado === 'pendiente' ? 'text-bg-warning' : o.estado === 'recibida' ? 'text-bg-success' : 'text-bg-secondary'"
+            <span class="badge" [ngClass]="estados[o.estado!].clase"
               [title]="o.estado === 'recibida' ? 'Recibida el ' + o.fecha_recepcion : o.estado === 'anulada' ? 'Motivo: ' + o.motivo_anulacion : ''">
-              {{ o.estado === 'pendiente' ? 'Pendiente' : o.estado === 'recibida' ? 'Recibida' : 'Anulada' }}
+              {{ estados[o.estado!].texto }}
             </span>
           </td>
           <td>{{ o.nombre_empleado }}</td>
           <td class="text-nowrap no-export">
             <button class="btn btn-primary btn-sm me-1" (click)="$event.stopPropagation(); Ver(o.id_orden_compra!)">Ver</button>
-            <button *ngIf="puedeRecibir && o.estado === 'pendiente'" class="btn btn-success btn-sm me-1"
+            <button *ngIf="esAdmin && o.estado === 'pendiente'" class="btn btn-success btn-sm me-1"
+              (click)="$event.stopPropagation(); Ver(o.id_orden_compra!)">Aprobar</button>
+            <button *ngIf="puedeRecibir && o.estado === 'aprobada'" class="btn btn-success btn-sm me-1"
               (click)="Recibir(o, $event)">Recibir</button>
             <button *ngIf="puedeAnular(o)" class="btn btn-warning btn-sm" (click)="Anular(o, $event)">Anular</button>
           </td>

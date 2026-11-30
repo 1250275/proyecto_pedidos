@@ -43,6 +43,7 @@ export class InicioComponent implements OnInit {
   stockBajo: any[] = [];
   dineroCajas = 0;
   comprasPendientes = 0;
+  comprasPorAprobar = 0;
   montoPorRecibir = 0;
 
   private clientes: any[] = [];
@@ -68,8 +69,9 @@ export class InicioComponent implements OnInit {
       cajas: pedir('/drawers', this.esAdmin),
       compras: pedir('/purchase-orders', this.verCompras),
     }).subscribe((r) => {
-      const pendientes = r.compras.filter((o: any) => o.estado === 'pendiente');
+      const pendientes = r.compras.filter((o: any) => o.estado === 'pendiente' || o.estado === 'aprobada');
       this.comprasPendientes = pendientes.length;
+      this.comprasPorAprobar = r.compras.filter((o: any) => o.estado === 'pendiente').length;
       this.montoPorRecibir = pendientes.reduce((s: number, o: any) => s + Number(o.total), 0);
       this.clientes = r.clientes;
       this.calcularVentas(r.pedidos, r.detalles, r.productos);

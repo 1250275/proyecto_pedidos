@@ -4,6 +4,7 @@ import { detalle_orden_compra, orden_compra } from '../../Interfaces/user';
 import { DataService } from '../../Services/data.service';
 import { AuthService } from '../../Services/auth.service';
 import { RECIBEN_COMPRAS } from '../../constants/roles';
+import { ESTADOS_OC, MARGEN_MINIMO, MARGEN_SUGERIDO, margen, precioSugerido } from '../../constants/precios';
 
 @Component({
   selector: 'app-orden-compra',
@@ -23,6 +24,11 @@ export class OrdenCompraComponent implements OnInit {
   esAdmin = false;
   guardando = false;
   intentoGuardar = false;
+  precioNuevo: Record<number, number | null> = {};
+  readonly estados = ESTADOS_OC;
+  readonly margenSugerido = MARGEN_SUGERIDO;
+  readonly margenMinimo = MARGEN_MINIMO;
+  readonly margen = margen;
 
   constructor(
     private Data: DataService,
@@ -47,7 +53,15 @@ export class OrdenCompraComponent implements OnInit {
     this.Data.getOne(id, '/purchase-orders').subscribe({
       next: (res: orden_compra) => {
         this.orden = res;
-        this.lineas = (res.detalle ?? []).map((d) => ({ ...d, precio_compra: Number(d.precio_compra) }));
+        this.lineas = (res.detalle ?? []).map((d) => ({
+          ...d,
+          precio_compra: Number(d.precio_compra),
+          precio_venta: d.precio_venta == null ? null : Number(d.precio_venta),
+          costo_actual: d.costo_actual == null ? null : Number(d.costo_actual),
+          venta_actual: d.venta_actual == null ? null : Number(d.venta_actual),
+        }));
+        this.precioNuevo = {};
+        for (const l of this.lineas) this.precioNuevo[l.id_producto!] = this.precioInicial(l);
       },
       error: (err) => {
         alert(err);
@@ -61,7 +75,7 @@ export class OrdenCompraComponent implements OnInit {
   }
 
   get editable(): boolean {
-    return this.puedeEscribir && this.orden.estado === 'pendiente';
+    return this.puedeEscribir && (this.esNueva || this.orden.estado === 'pendiente');
   }
 
   get titulo(): string {
@@ -133,17 +147,21 @@ export class OrdenCompraComponent implements OnInit {
     return !Number.isInteger(Number(l.cantidad)) || Number(l.cantidad) < 1 || l.precio_compra == null || Number(l.precio_compra) < 0;
   }
 
+  datos() {
+    return {
+      id_proveedor: this.orden.id_proveedor,
+      observaciones: this.orden.observaciones,
+      productos: this.lineas.map((l) => ({ id_producto: l.id_producto, cantidad: Number(l.cantidad), precio_compra: Number(l.precio_compra) })),
+    };
+  }
+
   Guardar() {
     this.intentoGuardar = true;
     if (!this.orden.id_proveedor) return alert('Seleccione el proveedor');
     if (this.lineas.length === 0) return alert('Agregue al menos un producto');
     if (this.lineas.some((l) => this.lineaInvalida(l))) return alert('Revise las cantidades y precios marcados en rojo');
 
-    const datos = {
-      id_proveedor: this.orden.id_proveedor,
-      observaciones: this.orden.observaciones,
-      productos: this.lineas.map((l) => ({ id_producto: l.id_producto, cantidad: Number(l.cantidad), precio_compra: Number(l.precio_compra) })),
-    };
+    const datos = this.datos();
     this.guardando = true;
     const peticion = this.esNueva
       ? this.Data.save(datos, '/purchase-orders')
@@ -162,8 +180,66 @@ export class OrdenCompraComponent implements OnInit {
     });
   }
 
+  get revisando(): boolean {
+    return this.esAdmin && !this.esNueva && this.orden.estado === 'pendiente';
+  }
+
+  sugerido(l: detalle_orden_compra): number {
+    return precioSugerido(Number(l.precio_compra));
+  }
+
+  precioInicial(l: detalle_orden_compra): number {
+    const actual = l.venta_actual;
+    if (actual == null) return this.sugerido(l);
+    const m = margen(actual, l.precio_compra);
+    return m !== null && m < MARGEN_MINIMO ? this.sugerido(l) : actual;
+  }
+
+  motivos(l: detalle_orden_compra): string[] {
+    const lista: string[] = [];
+    if (l.venta_actual == null) lista.push('Producto sin precio');
+    if (l.costo_actual != null && Number(l.precio_compra) > l.costo_actual) lista.push('Sube el costo');
+    if (l.costo_actual != null && Number(l.precio_compra) < l.costo_actual) lista.push('Baja el costo');
+    const m = margen(l.venta_actual, l.precio_compra);
+    if (m !== null && m < MARGEN_MINIMO) lista.push(m < 0 ? 'Se vendería con pérdida' : 'Margen bajo');
+    return lista;
+  }
+
+  margenNuevo(l: detalle_orden_compra): number | null {
+    return margen(this.precioNuevo[l.id_producto!], l.precio_compra);
+  }
+
+  precioInvalido(l: detalle_orden_compra): boolean {
+    const p = this.precioNuevo[l.id_producto!];
+    return p == null || !(Number(p) > 0) || Number(p) < Number(l.precio_compra);
+  }
+
+  usarSugerido(l: detalle_orden_compra) {
+    this.precioNuevo[l.id_producto!] = this.sugerido(l);
+  }
+
+  get revisar(): number {
+    return this.lineas.filter((l) => this.motivos(l).length).length;
+  }
+
+  Aprobar() {
+    const invalida = this.lineas.find((l) => this.precioInvalido(l));
+    if (invalida) return alert('El precio de venta de ' + invalida.nombre + ' debe ser mayor que 0 y no menor que su costo');
+    const bajos = this.lineas.filter((l) => (this.margenNuevo(l) ?? 0) < MARGEN_MINIMO).map((l) => l.nombre);
+    const aviso = bajos.length ? '\n\nQuedan con margen menor al ' + MARGEN_MINIMO * 100 + ' %: ' + bajos.join(', ') : '';
+    if (!confirm('¿Aprobar la orden de compra No. ' + this.orden.id_orden_compra + '?\nLos precios de venta se aplicarán al recibir la mercadería.' + aviso)) return;
+    const precios = this.lineas.map((l) => ({ id_producto: l.id_producto, precio_venta: Number(this.precioNuevo[l.id_producto!]) }));
+    this.Data.save({ precios }, '/purchase-orders/' + this.orden.id_orden_compra + '/approve').subscribe({
+      next: () => {
+        alert('Orden de compra aprobada. Ya se puede recibir la mercadería.');
+        this.cargar(this.orden.id_orden_compra!);
+      },
+      error: (err) => alert(err),
+    });
+  }
+
   Recibir() {
-    if (!confirm('¿Confirma que llegó toda la mercadería (' + this.unidades + ' unidades)?\nSe sumará al stock de cada producto.')) return;
+    if (!confirm('¿Confirma que llegó toda la mercadería (' + this.unidades + ' unidades)?\nSe sumará al stock y se aplicarán los precios aprobados.')) return;
     this.Data.save({}, '/purchase-orders/' + this.orden.id_orden_compra + '/receive').subscribe({
       next: (res) => {
         alert('Mercadería recibida: ' + res.unidades + ' unidades agregadas al inventario');
@@ -174,7 +250,7 @@ export class OrdenCompraComponent implements OnInit {
   }
 
   get puedeAnular(): boolean {
-    return this.puedeEscribir && (this.orden.estado === 'pendiente' || (this.orden.estado === 'recibida' && this.esAdmin));
+    return (this.puedeEscribir || this.esAdmin) && (this.orden.estado === 'pendiente' || this.orden.estado === 'aprobada' || (this.orden.estado === 'recibida' && this.esAdmin));
   }
 
   Anular() {

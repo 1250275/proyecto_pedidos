@@ -146,20 +146,20 @@ INSERT INTO detalle_proveedores (id_producto, id_proveedor, precio_proveedor) VA
 (10, 3, 32.00);
 
 -- Órdenes de compra (total = suma de sus sub_total)
-INSERT INTO orden_compra (id_orden_compra, id_proveedor, id_empleado, fecha_creacion, estado, total, observaciones, fecha_recepcion, id_empleado_recibe) VALUES
-(1, 1, 6, '2026-11-02 09:00:00', 'recibida',  9330.00, 'Reabastecimiento de granos y abarrotes', '2026-11-04 10:30:00', 5),
-(2, 4, 1, '2026-11-10 08:15:00', 'recibida',  2604.00, 'Lácteos y bebidas',                      '2026-11-11 14:00:00', 5),
-(3, 3, 6, '2026-11-25 11:00:00', 'pendiente', 3348.00, 'Pedido semanal',                         NULL,                  NULL);
+INSERT INTO orden_compra (id_orden_compra, id_proveedor, id_empleado, fecha_creacion, estado, total, observaciones, fecha_aprobacion, id_empleado_aprueba, fecha_recepcion, id_empleado_recibe) VALUES
+(1, 1, 6, '2026-11-02 09:00:00', 'recibida',  9330.00, 'Reabastecimiento de granos y abarrotes', '2026-11-02 15:00:00', 1,    '2026-11-04 10:30:00', 5),
+(2, 4, 1, '2026-11-10 08:15:00', 'recibida',  2604.00, 'Lácteos y bebidas',                      '2026-11-10 09:00:00', 1,    '2026-11-11 14:00:00', 5),
+(3, 3, 6, '2026-11-25 11:00:00', 'pendiente', 3348.00, 'Pedido semanal',                         NULL,                  NULL, NULL,                  NULL);
 
-INSERT INTO detalle_orden_compra (id_orden_compra, id_producto, cantidad, precio_compra, sub_total) VALUES
-(1, 1, 50, 85.00, 4250.00),
-(1, 2, 60, 38.00, 2280.00),
-(1, 4, 40, 70.00, 2800.00),
-(2, 6, 48, 28.00, 1344.00),
-(2, 9, 36, 35.00, 1260.00),
-(3, 3, 24, 62.00, 1488.00),
-(3, 7, 50, 18.00,  900.00),
-(3, 10, 30, 32.00, 960.00);
+INSERT INTO detalle_orden_compra (id_orden_compra, id_producto, cantidad, precio_compra, sub_total, precio_venta) VALUES
+(1, 1, 50, 85.00, 4250.00, 105.00),
+(1, 2, 60, 38.00, 2280.00, 48.00),
+(1, 4, 40, 70.00, 2800.00, 88.00),
+(2, 6, 48, 28.00, 1344.00, 36.00),
+(2, 9, 36, 35.00, 1260.00, 48.00),
+(3, 3, 24, 62.00, 1488.00, NULL),
+(3, 7, 50, 18.00,  900.00, NULL),
+(3, 10, 30, 32.00, 960.00, NULL);
 
 -- ---------------------------------------------------------------------
 -- Usuarios (contraseña guardada como hash bcrypt, costo 10)

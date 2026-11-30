@@ -1,8 +1,5 @@
 <app-encabezado [titulo]="titulo" volver="/ordenes-compra">
-  <span *ngIf="!esNueva" class="badge estado"
-    [ngClass]="orden.estado === 'pendiente' ? 'text-bg-warning' : orden.estado === 'recibida' ? 'text-bg-success' : 'text-bg-secondary'">
-    {{ orden.estado === 'pendiente' ? 'Pendiente' : orden.estado === 'recibida' ? 'Recibida' : 'Anulada' }}
-  </span>
+  <span *ngIf="!esNueva" class="badge estado" [ngClass]="estados[orden.estado!].clase">{{ estados[orden.estado!].texto }}</span>
 </app-encabezado>
 
 <section class="tarjeta" *ngIf="!esNueva">
@@ -15,6 +12,11 @@
       <span class="etiqueta">Registrada</span>
       <span class="valor">{{ orden.fecha_creacion }}</span>
       <span class="tenue small">{{ orden.nombre_empleado }}</span>
+    </div>
+    <div class="dato" *ngIf="orden.fecha_aprobacion">
+      <span class="etiqueta">Aprobada</span>
+      <span class="valor">{{ orden.fecha_aprobacion }}</span>
+      <span class="tenue small">{{ orden.nombre_empleado_aprueba }}</span>
     </div>
     <div class="dato" *ngIf="orden.fecha_recepcion">
       <span class="etiqueta">Recibida</span>
@@ -30,6 +32,14 @@
   <p class="aviso anulacion" *ngIf="orden.estado === 'anulada'">
     <mat-icon>block</mat-icon>
     <span>Anulada el {{ orden.fecha_anulacion }}. Motivo: {{ orden.motivo_anulacion }}</span>
+  </p>
+  <p class="aviso anulacion" *ngIf="orden.estado === 'pendiente' && !esAdmin">
+    <mat-icon>hourglass_empty</mat-icon>
+    <span>Esperando la aprobación del administrador, que revisa los precios de venta. Después se podrá recibir la mercadería.</span>
+  </p>
+  <p class="aviso anulacion" *ngIf="orden.estado === 'aprobada'">
+    <mat-icon>task_alt</mat-icon>
+    <span>Orden aprobada. Al recibir la mercadería se suma el stock y se aplican el costo y el precio de venta aprobados.</span>
   </p>
   <p class="aviso anulacion" *ngIf="orden.estado === 'recibida'">
     <mat-icon>inventory</mat-icon>
@@ -84,6 +94,65 @@
   </div>
 </section>
 
+<section class="tarjeta revision" *ngIf="revisando && lineas.length">
+  <h2 class="titulo-seccion">Revisión de precios de venta</h2>
+  <p class="tenue small">
+    El precio sugerido es el costo de esta orden más {{ margenSugerido * 100 }} %. Se marca en rojo el margen menor al
+    {{ margenMinimo * 100 }} %. Los nuevos precios se aplican cuando se recibe la mercadería.
+    <strong *ngIf="revisar">{{ revisar }} {{ revisar === 1 ? 'producto requiere' : 'productos requieren' }} revisión.</strong>
+  </p>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>PRODUCTO</th>
+          <th class="der">COSTO ACTUAL</th>
+          <th class="der">COSTO NUEVO</th>
+          <th class="der">VENTA ACTUAL</th>
+          <th class="der">MARGEN CON COSTO NUEVO</th>
+          <th class="der">SUGERIDO</th>
+          <th class="der">NUEVO PRECIO VENTA</th>
+          <th class="der">MARGEN</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let l of lineas" [class.atencion]="motivos(l).length">
+          <td class="fuerte">
+            {{ l.nombre }}
+            <span class="d-block">
+              <span *ngFor="let m of motivos(l)" class="badge motivo me-1">{{ m }}</span>
+            </span>
+          </td>
+          <td class="der text-nowrap">{{ l.costo_actual == null ? '—' : 'L ' + (l.costo_actual | number: '1.2-2') }}</td>
+          <td class="der text-nowrap" [class.sube]="l.costo_actual != null && l.precio_compra! > l.costo_actual">
+            L {{ l.precio_compra | number: '1.2-2' }}
+          </td>
+          <td class="der text-nowrap">{{ l.venta_actual == null ? '—' : 'L ' + (l.venta_actual | number: '1.2-2') }}</td>
+          <td class="der" [class.bajo]="(margen(l.venta_actual, l.precio_compra) ?? 1) < margenMinimo">
+            {{ margen(l.venta_actual, l.precio_compra) === null ? '—' : (margen(l.venta_actual, l.precio_compra)! | percent: '1.0-1') }}
+          </td>
+          <td class="der text-nowrap">
+            <button type="button" class="btn btn-link btn-sm p-0" (click)="usarSugerido(l)" title="Usar el precio sugerido">
+              L {{ sugerido(l) | number: '1.2-2' }}
+            </button>
+          </td>
+          <td class="der">
+            <input type="number" class="form-control form-control-sm numero" min="0.01" step="0.01"
+              [(ngModel)]="precioNuevo[l.id_producto!]" [class.is-invalid]="precioInvalido(l)"
+              [attr.aria-label]="'Nuevo precio de venta de ' + l.nombre" />
+          </td>
+          <td class="der fuerte" [class.bajo]="(margenNuevo(l) ?? 0) < margenMinimo">
+            {{ margenNuevo(l) === null ? '—' : (margenNuevo(l)! | percent: '1.0-1') }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="acciones">
+    <button type="button" class="btn btn-success" (click)="Aprobar()">Aprobar orden</button>
+  </div>
+</section>
+
 <section class="tarjeta">
   <h2 class="titulo-seccion">Productos de la orden</h2>
   <div class="table-responsive">
@@ -95,6 +164,7 @@
           <th class="der">CANTIDAD</th>
           <th class="der">PRECIO COMPRA</th>
           <th class="der">SUBTOTAL</th>
+          <th class="der" *ngIf="orden.estado === 'aprobada' || orden.estado === 'recibida'">PRECIO VENTA APROBADO</th>
           <th *ngIf="editable"></th>
         </tr>
       </thead>
@@ -117,6 +187,9 @@
             <ng-template #verPrecio>L {{ l.precio_compra | number: '1.2-2' }}</ng-template>
           </td>
           <td class="der fuerte text-nowrap">L {{ subtotal(l) | number: '1.2-2' }}</td>
+          <td class="der text-nowrap" *ngIf="orden.estado === 'aprobada' || orden.estado === 'recibida'">
+            {{ l.precio_venta == null ? '—' : 'L ' + (l.precio_venta | number: '1.2-2') }}
+          </td>
           <td *ngIf="editable" class="text-end">
             <button type="button" class="btn btn-link btn-sm text-muted p-0" (click)="Quitar(l.id_producto)" aria-label="Quitar">
               <mat-icon>close</mat-icon>
@@ -124,7 +197,7 @@
           </td>
         </tr>
         <tr *ngIf="lineas.length === 0">
-          <td [attr.colspan]="editable ? 6 : 5" class="vacio">Todavía no hay productos en la orden</td>
+          <td colspan="6" class="vacio">Todavía no hay productos en la orden</td>
         </tr>
       </tbody>
       <tfoot *ngIf="lineas.length">
@@ -133,6 +206,7 @@
           <td class="der fuerte">{{ unidades }}</td>
           <td></td>
           <td class="der fuerte text-nowrap">L {{ total | number: '1.2-2' }}</td>
+          <td *ngIf="orden.estado === 'aprobada' || orden.estado === 'recibida'"></td>
           <td *ngIf="editable"></td>
         </tr>
       </tfoot>
@@ -143,7 +217,7 @@
     <button *ngIf="editable" type="button" class="btn btn-success" (click)="Guardar()" [disabled]="guardando">
       {{ guardando ? 'Guardando...' : esNueva ? 'Registrar orden' : 'Guardar cambios' }}
     </button>
-    <button *ngIf="puedeRecibir && !esNueva && orden.estado === 'pendiente'" type="button" class="btn btn-primary" (click)="Recibir()">
+    <button *ngIf="puedeRecibir && orden.estado === 'aprobada'" type="button" class="btn btn-primary" (click)="Recibir()">
       Recibir mercadería
     </button>
     <button *ngIf="!esNueva && puedeAnular" type="button" class="btn btn-warning" (click)="Anular()">Anular orden</button>

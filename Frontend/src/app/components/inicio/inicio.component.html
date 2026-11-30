@@ -68,11 +68,11 @@
       </a>
     </ng-container>
 
-    <a class="indicador" *ngIf="verCompras" routerLink="/ordenes-compra">
+    <a class="indicador" *ngIf="verCompras" routerLink="/ordenes-compra" [class.alerta]="esAdmin && comprasPorAprobar">
       <span class="indicador-icono"><mat-icon>assignment</mat-icon></span>
-      <span class="indicador-titulo">Compras pendientes</span>
+      <span class="indicador-titulo">Compras en curso</span>
       <strong>{{ comprasPendientes }}</strong>
-      <span class="indicador-nota">L {{ montoPorRecibir | number: '1.2-2' }} por recibir</span>
+      <span class="indicador-nota">{{ comprasPorAprobar }} por aprobar · L {{ montoPorRecibir | number: '1.2-2' }}</span>
     </a>
 
     <div class="indicador" *ngIf="esAdmin">

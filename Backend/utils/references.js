@@ -15,6 +15,7 @@ const REFERENCES = {
         ref('reclamo', 'id_empleado', 'reclamo', 'reclamos'),
         ref('comprobante', 'id_empleado_anula', 'comprobante anulado', 'comprobantes anulados'),
         ref('orden_compra', 'id_empleado', 'orden de compra registrada', 'órdenes de compra registradas'),
+        ref('orden_compra', 'id_empleado_aprueba', 'orden de compra aprobada', 'órdenes de compra aprobadas'),
         ref('orden_compra', 'id_empleado_recibe', 'orden de compra recibida', 'órdenes de compra recibidas')
     ],
     caja: [

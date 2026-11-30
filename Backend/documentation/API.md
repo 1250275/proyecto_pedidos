@@ -116,7 +116,7 @@ Todas las rutas (excepto `login` y `logout`) requieren sesión. **Consultar** (`
 | `/api/complaints` | Administrador, Cajero | Administrador |
 | `/api/order-details` | — (solo consulta; se crea con `checkout`) | — |
 | `/api/product-suppliers` | Administrador | Administrador |
-| `/api/purchase-orders` | Registrar, modificar y anular: Administrador, Comprador (anular una orden ya recibida: solo Administrador). Recibir: Administrador, Bodeguero. Consultar: Administrador, Comprador y Bodeguero | — (no se eliminan) |
+| `/api/purchase-orders` | Registrar y modificar: solo Comprador. Anular: Administrador, Comprador (anular una orden ya recibida: solo Administrador). Aprobar: Administrador. Recibir: solo Bodeguero. Consultar: Administrador, Comprador y Bodeguero | — (no se eliminan) |
 | `/api/users` | Administrador (también para consultar) | Administrador |
 | `/api/roles` | — (solo consulta, Administrador) | — |
 
@@ -420,7 +420,15 @@ Inserta un registro nuevo.
 }
 ```
 
-`id` es el valor autoincremental generado.
+`id` es el valor autoincremental generado. El producto queda con `stock` 0 y `precio_compra` `null` hasta que se reciba su primera orden de compra.
+
+**Respuesta `400`**
+
+```json
+{
+  "message": "El precio de venta debe ser un número mayor que 0"
+}
+```
 
 **Respuesta `500`:** falta un campo requerido, llave duplicada, llave foránea inexistente o no se cumple una restricción.
 
@@ -947,8 +955,8 @@ Inventario de productos.
 | `nombre` | string(100) | Sí |  |
 | `marca` | string(50) | No |  |
 | `categoria` | string(50) | Sí |  |
-| `precio_compra` | decimal(10,2) | Sí | Debe ser >= 0. |
-| `precio_venta` | decimal(10,2) | Sí | Debe ser >= `precio_compra`. |
+| `precio_compra` | decimal(10,2) | — | Solo lectura. Es el costo de la última [orden de compra recibida](#post-apipurchase-ordersidreceive); un producto nuevo inicia en `null`. Si se envía al insertar o actualizar, se ignora. |
+| `precio_venta` | decimal(10,2) | No | Mayor que 0 y no menor que `precio_compra` (si ya tiene). Si se deja vacío, se fija al [aprobar](#post-apipurchase-ordersidapprove) la primera orden de compra; mientras no tenga, el producto no se puede vender. |
 | `stock` | integer | — | Solo lectura. Un producto nuevo inicia en 0; sube al [recibir una orden de compra](#post-apipurchase-ordersidreceive) y baja con cada venta. Si se envía al insertar o actualizar, se ignora. |
 | `stock_limite` | integer | No | Stock mínimo de alerta. Por defecto 0. |
 | `descripcion` | text | No |  |
@@ -1034,7 +1042,6 @@ Inserta un registro nuevo.
   "nombre": "Harina de Maíz 2 lb",
   "marca": "Maseca",
   "categoria": "Abarrotes",
-  "precio_compra": 30.0,
   "precio_venta": 40.0,
   "stock_limite": 10,
   "descripcion": "Harina de maíz nixtamalizado"
@@ -1057,7 +1064,7 @@ Inserta un registro nuevo.
 ```bash
 curl -b cookies.txt -X POST http://localhost:3000/api/products \
   -H "Content-Type: application/json" \
-  -d '{"nombre": "Harina de Maíz 2 lb", "marca": "Maseca", "categoria": "Abarrotes", "precio_compra": 30.0, "precio_venta": 40.0, "stock_limite": 10, "descripcion": "Harina de maíz nixtamalizado"}'
+  -d '{"nombre": "Harina de Maíz 2 lb", "marca": "Maseca", "categoria": "Abarrotes", "precio_venta": 40.0, "stock_limite": 10, "descripcion": "Harina de maíz nixtamalizado"}'
 ```
 
 ### `POST` /api/products/{id}
@@ -1094,6 +1101,14 @@ Actualiza un registro. Solo se modifican los campos enviados.
 ```json
 {
   "message": "Registro no encontrado"
+}
+```
+
+**Respuesta `400`:** el precio de venta no es mayor que 0 o queda por debajo del precio de compra.
+
+```json
+{
+  "message": "El precio de venta no puede ser menor que el precio de compra (L 85.00)"
 }
 ```
 
@@ -2129,8 +2144,9 @@ Flujo de estados:
 
 | Estado | Qué significa | Siguiente paso |
 |---|---|---|
-| `pendiente` | Se registró la orden; la mercadería todavía no llega. Se puede modificar. | Recibir o anular |
-| `recibida` | Llegó la mercadería: cada cantidad se sumó al `stock` del producto. Ya no se modifica. | Anular (solo Administrador, retira del stock lo que ingresó) |
+| `pendiente` | Se registró la orden y espera la aprobación del Administrador. Se puede modificar. | Aprobar o anular |
+| `aprobada` | El Administrador revisó y fijó el precio de venta de cada producto. | Recibir o anular |
+| `recibida` | Llegó la mercadería: se sumó el `stock` y se aplicaron el costo y el precio de venta aprobados. Ya no se modifica. | Anular (solo Administrador, retira del stock lo que ingresó) |
 | `anulada` | Cancelada, con fecha y motivo. Se conserva como historial. | — |
 
 Reglas que valida el servidor:
@@ -2139,7 +2155,7 @@ Reglas que valida el servidor:
 - cada cantidad es un entero mayor que 0 y un producto no se repite en la misma orden;
 - `precio_compra` es opcional: si no se envía, se usa el `precio_proveedor` registrado;
 - `sub_total` y `total` los calcula el servidor;
-- el empleado que registra o recibe es el del usuario que inició sesión;
+- el empleado que registra, aprueba o recibe es el del usuario que inició sesión;
 - todo se hace en una transacción: si algo falla no se guarda nada.
 
 **Acceso:**
@@ -2147,11 +2163,13 @@ Reglas que valida el servidor:
 | Operación | Roles |
 |---|---|
 | Consultar | Administrador, Comprador, Bodeguero |
-| Registrar, modificar y anular una orden pendiente | Administrador, Comprador |
-| Recibir la mercadería | Administrador, Bodeguero |
+| Registrar una orden y modificarla mientras está pendiente (productos, cantidades y precios de compra) | Comprador |
+| Anular una orden pendiente o aprobada | Administrador, Comprador |
+| Aprobar (fijar precios de venta) | Administrador |
+| Recibir la mercadería | Bodeguero |
 | Anular una orden ya recibida | Administrador |
 
-Así quien compra (Comprador) no es quien da entrada a la mercadería (Bodeguero).
+Así quien compra (Comprador) no es quien aprueba los precios (Administrador) ni quien da entrada a la mercadería (Bodeguero).
 
 ### Esquema
 
@@ -2163,14 +2181,16 @@ Así quien compra (Comprador) no es quien da entrada a la mercadería (Bodeguero
 | `id_proveedor` | integer | FK → `proveedor.id_proveedor`. |
 | `id_empleado` | integer | FK → `empleado.id_empleado`. Quién la registró (lo pone el servidor). |
 | `fecha_creacion` | datetime | Por defecto la fecha y hora actual. |
-| `estado` | string | `pendiente`, `recibida` o `anulada`. |
+| `estado` | string | `pendiente`, `aprobada`, `recibida` o `anulada`. |
 | `total` | decimal(12,2) | Lo calcula el servidor. |
 | `observaciones` | string(300) | Opcional. |
+| `fecha_aprobacion` | datetime | Cuándo se aprobó. |
+| `id_empleado_aprueba` | integer | FK → `empleado.id_empleado`. Quién la aprobó. |
 | `fecha_recepcion` | datetime | Cuándo se recibió. |
 | `id_empleado_recibe` | integer | FK → `empleado.id_empleado`. Quién la recibió. |
 | `fecha_anulacion` | datetime | Cuándo se anuló. |
 | `motivo_anulacion` | string(200) | Motivo de la anulación. |
-| `nombre_proveedor`, `nombre_empleado`, `nombre_empleado_recibe` | string | Solo lectura. |
+| `nombre_proveedor`, `nombre_empleado`, `nombre_empleado_aprueba`, `nombre_empleado_recibe` | string | Solo lectura. |
 | `productos`, `unidades` | integer | Solo lectura: cantidad de productos distintos y de unidades. |
 
 **`detalle_orden_compra`** (llave compuesta `id_orden_compra` + `id_producto`)
@@ -2181,6 +2201,7 @@ Así quien compra (Comprador) no es quien da entrada a la mercadería (Bodeguero
 | `cantidad` | integer | Mayor que 0. |
 | `precio_compra` | decimal(10,2) | Mayor o igual que 0. |
 | `sub_total` | decimal(12,2) | `cantidad × precio_compra` (lo calcula el servidor). |
+| `precio_venta` | decimal(10,2) | Precio de venta aprobado; se aplica al producto al recibir. Mayor que 0 y no menor que `precio_compra`. |
 
 ### `GET` /api/purchase-orders
 
@@ -2217,7 +2238,7 @@ curl -b cookies.txt http://localhost:3000/api/purchase-orders
 
 ### `GET` /api/purchase-orders/{id}
 
-Obtiene la orden con sus productos en `detalle` (incluye el nombre y el stock actual de cada producto).
+Obtiene la orden con sus productos en `detalle`. Cada línea incluye el nombre y el stock del producto, su costo y precio de venta vigentes (`costo_actual`, `venta_actual`) y `precio_sugerido` = `precio_compra` × 1.25, para la revisión de precios al aprobar.
 
 **Respuesta `200`**
 
@@ -2229,7 +2250,8 @@ Obtiene la orden con sus productos en `detalle` (incluye el nombre y el stock ac
   "total": "3348.00",
   "nombre_proveedor": "Importadora La Económica",
   "detalle": [
-    { "id_producto": 3, "nombre": "Aceite Vegetal 1 L", "marca": "Dorado", "stock": 80, "cantidad": 24, "precio_compra": "62.00", "sub_total": "1488.00" }
+    { "id_producto": 3, "nombre": "Aceite Vegetal 1 L", "marca": "Dorado", "stock": 80, "cantidad": 24, "precio_compra": "62.00", "sub_total": "1488.00",
+      "precio_venta": null, "costo_actual": "62.00", "venta_actual": "78.00", "precio_sugerido": "77.50" }
   ]
 }
 ```
@@ -2291,7 +2313,7 @@ curl -b cookies.txt -X POST http://localhost:3000/api/purchase-orders \
 
 ### `POST` /api/purchase-orders/{id}
 
-Modifica una orden **pendiente**. Recibe el mismo cuerpo que al registrar y reemplaza el proveedor, las observaciones y todos los productos.
+Modifica una orden **pendiente**. Solo el Comprador: el Administrador no cambia cantidades ni precios de compra, solo fija los precios de venta al [aprobar](#post-apipurchase-ordersidapprove). Recibe el mismo cuerpo que al registrar y reemplaza el proveedor, las observaciones y todos los productos.
 
 **Respuesta `200`**
 
@@ -2310,9 +2332,55 @@ Modifica una orden **pendiente**. Recibe el mismo cuerpo que al registrar y reem
 }
 ```
 
+### `POST` /api/purchase-orders/{id}/approve
+
+Aprueba una orden `pendiente` y guarda el precio de venta de cada producto. El precio **no cambia todavía**: se aplica al recibir la mercadería.
+
+**Acceso:** Administrador
+
+**Cuerpo de la petición**
+
+```json
+{
+  "precios": [
+    { "id_producto": 3, "precio_venta": 80.0 },
+    { "id_producto": 7, "precio_venta": 25.0 }
+  ]
+}
+```
+
+Cada precio debe ser mayor que 0 y no menor que el `precio_compra` de la línea. Si un producto de la orden no viene en `precios`, se conserva su precio de venta actual; si no tiene o su margen quedaría por debajo del 10 %, se usa el sugerido (`precio_compra` × 1.25).
+
+**Respuesta `200`**
+
+```json
+{
+  "message": "Orden de compra aprobada",
+  "productos": 3
+}
+```
+
+**Respuesta `400`**
+
+```json
+{
+  "message": "El precio de venta de Aceite Vegetal 1 L (L 60.00) no puede ser menor que su costo (L 62.00)"
+}
+```
+
+También responde `400` si la orden no está pendiente o si un producto no pertenece a la orden. **`403`:** el usuario no es Administrador.
+
+```bash
+curl -b cookies.txt -X POST http://localhost:3000/api/purchase-orders/3/approve \
+  -H "Content-Type: application/json" \
+  -d '{"precios": [{"id_producto": 3, "precio_venta": 80.0}]}'
+```
+
 ### `POST` /api/purchase-orders/{id}/receive
 
-Marca la orden como `recibida` y **suma cada cantidad al `stock`** del producto. Guarda la fecha y el empleado que la recibió.
+Recibe una orden `aprobada` (solo el Bodeguero): la marca como `recibida`, **suma cada cantidad al `stock`** y aplica al producto el **costo de esta orden** (`precio_compra`) y el **precio de venta aprobado**. Guarda la fecha y el empleado que la recibió.
+
+Anular después una orden recibida no devuelve los precios anteriores.
 
 **Respuesta `200`**
 
@@ -2328,9 +2396,11 @@ Marca la orden como `recibida` y **suma cada cantidad al `stock`** del producto.
 
 ```json
 {
-  "message": "La orden no está pendiente (está recibida)"
+  "message": "La orden todavía no está aprobada por el administrador"
 }
 ```
+
+También responde `400` si la orden ya está recibida o anulada.
 
 ```bash
 curl -b cookies.txt -X POST http://localhost:3000/api/purchase-orders/4/receive
@@ -2338,7 +2408,7 @@ curl -b cookies.txt -X POST http://localhost:3000/api/purchase-orders/4/receive
 
 ### `POST` /api/purchase-orders/{id}/void
 
-Anula la orden. Si estaba `recibida`, retira del stock las unidades que ingresaron (solo el Administrador, y solo si todavía hay stock suficiente).
+Anula una orden `pendiente` o `aprobada`. Si estaba `recibida`, retira del stock las unidades que ingresaron (solo el Administrador, y solo si todavía hay stock suficiente).
 
 **Cuerpo de la petición**
 

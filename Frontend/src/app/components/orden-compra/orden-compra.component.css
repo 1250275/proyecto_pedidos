@@ -53,3 +53,24 @@ tfoot td {
   gap: 0.5rem;
   margin-top: 1rem;
 }
+
+.revision tr.atencion td {
+  background: #fff7e6;
+}
+
+.motivo {
+  background: var(--color-principal-suave);
+  color: var(--color-principal);
+  font-weight: 600;
+  font-size: 0.7rem;
+}
+
+td.sube {
+  color: var(--color-warning, #ad2b0b);
+  font-weight: 600;
+}
+
+td.bajo {
+  color: var(--color-principal);
+  font-weight: 700;
+}

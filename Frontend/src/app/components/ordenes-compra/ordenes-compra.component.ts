@@ -4,6 +4,7 @@ import { orden_compra } from '../../Interfaces/user';
 import { DataService } from '../../Services/data.service';
 import { AuthService } from '../../Services/auth.service';
 import { RECIBEN_COMPRAS } from '../../constants/roles';
+import { ESTADOS_OC } from '../../constants/precios';
 
 @Component({
   selector: 'app-ordenes-compra',
@@ -18,6 +19,7 @@ export class OrdenesCompraComponent implements OnInit {
   puedeEscribir = false;
   puedeRecibir = false;
   esAdmin = false;
+  readonly estados = ESTADOS_OC;
 
   constructor(private Data: DataService, private auth: AuthService, private router: Router) {}
 
@@ -44,11 +46,11 @@ export class OrdenesCompraComponent implements OnInit {
   }
 
   get totalPendiente(): number {
-    return this.TUser.filter((o) => o.estado === 'pendiente').reduce((s, o) => s + Number(o.total), 0);
+    return this.TUser.filter((o) => o.estado === 'pendiente' || o.estado === 'aprobada').reduce((s, o) => s + Number(o.total), 0);
   }
 
   puedeAnular(o: orden_compra): boolean {
-    return this.puedeEscribir && (o.estado === 'pendiente' || (o.estado === 'recibida' && this.esAdmin));
+    return (this.puedeEscribir || this.esAdmin) && (o.estado === 'pendiente' || o.estado === 'aprobada' || (o.estado === 'recibida' && this.esAdmin));
   }
 
   textoBusqueda = (o: orden_compra) =>
@@ -61,7 +63,7 @@ export class OrdenesCompraComponent implements OnInit {
   Recibir(o: orden_compra, event: Event) {
     event.stopPropagation();
     if (!confirm('¿Confirma que llegó la mercadería de la orden No. ' + o.id_orden_compra + ' (' + o.unidades +
-      ' unidades de ' + o.nombre_proveedor + ')?\nSe sumará al stock de cada producto.')) return;
+      ' unidades de ' + o.nombre_proveedor + ')?\nSe sumará al stock y se aplicarán los precios aprobados.')) return;
     this.Data.save({}, '/purchase-orders/' + o.id_orden_compra + '/receive').subscribe({
       next: (res) => {
         alert('Mercadería recibida: ' + res.unidades + ' unidades agregadas al inventario');

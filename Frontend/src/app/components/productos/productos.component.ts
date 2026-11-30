@@ -24,6 +24,10 @@ export class ProductosComponent implements OnInit {
     stock_limite: null,
     descripcion: null,
   };
+  categorias: string[] = [];
+  categoriaSel = '';
+  nuevaCategoria = '';
+  readonly NUEVA = '__nueva__';
   puedeEscribir = false;
   esAdmin = false;
 
@@ -37,26 +41,40 @@ export class ProductosComponent implements OnInit {
 
   getUser() {
     this.Data.getAll('/products').subscribe({
-      next: (res) => (this.TUser = res),
+      next: (res) => {
+        this.TUser = res;
+        this.categorias = [...new Set<string>(res.map((p: any) => p.categoria))].sort();
+      },
       error: (err) => console.error(err),
     });
   }
 
   AgregarValor(f: NgForm) {
     if (f.invalid) return;
-    if (Number(this.user.precio_venta) < Number(this.user.precio_compra)) {
-      alert('El precio de venta no puede ser menor que el precio de compra');
+    const sinPrecio = this.user.precio_venta == null || String(this.user.precio_venta) === '';
+    if (!sinPrecio && !(Number(this.user.precio_venta) > 0)) {
+      alert('El precio de venta debe ser mayor que 0');
       return;
     }
-    const { id_producto, stock, ...nuevo } = this.user;
+    this.user.categoria = this.categoriaElegida();
+    const { id_producto, stock, precio_compra, ...nuevo } = this.user;
+    if (sinPrecio) nuevo.precio_venta = null;
     this.Data.save(nuevo, '/products').subscribe({
       next: () => {
         alert('Registro Almacenado');
         f.resetForm();
+        this.categoriaSel = '';
+        this.nuevaCategoria = '';
         this.getUser();
       },
       error: (err) => alert(err),
     });
+  }
+
+  categoriaElegida(): string {
+    if (this.categoriaSel !== this.NUEVA) return this.categoriaSel;
+    const nueva = this.nuevaCategoria.trim();
+    return this.categorias.find((c) => c.toLowerCase() === nueva.toLowerCase()) ?? nueva;
   }
 
   EliminarData(id: number, nombre: string) {

@@ -85,6 +85,9 @@ controller.checkout = (req, res) => {
             if (cantidad > product.stock) {
                 throw new HttpError(400, `Stock insuficiente: solo hay ${product.stock} unidades de ${product.nombre}`);
             }
+            if (product.precio_venta === null) {
+                throw new HttpError(400, `${product.nombre} todavía no tiene precio de venta`);
+            }
             const precio = Number(product.precio_venta);
             return { id_producto: id, nombre: product.nombre, cantidad, precio_unitario: precio.toFixed(2), sub_total: (precio * cantidad).toFixed(2) };
         });

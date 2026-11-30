@@ -3,7 +3,7 @@
 
 <p class="aviso">
   <mat-icon>info</mat-icon>
-  El stock no se edita a mano: aumenta al recibir una orden de compra y disminuye con cada venta.
+  <span>El stock y el precio de compra no se editan a mano: se actualizan al recibir una orden de compra, y cada venta descuenta stock.</span>
 </p>
 
 <div class="card mb-4" *ngIf="puedeEscribir">
@@ -23,21 +23,26 @@
         </div>
         <div class="col-md-4 form-group">
           <label for="categoria" class="form-label">Categoría</label>
-          <input type="text" id="categoria" [(ngModel)]="user.categoria" name="categoria"
-            placeholder="DIGITE LA CATEGORÍA" class="form-control" maxlength="50" required />
-          <div class="invalid-feedback">Digite la categoría</div>
+          <select id="categoria" [(ngModel)]="categoriaSel" name="categoria" class="form-select" required>
+            <option value="" disabled>SELECCIONE LA CATEGORÍA</option>
+            <option *ngFor="let c of categorias" [value]="c">{{ c }}</option>
+            <option [value]="NUEVA">+ Nueva categoría</option>
+          </select>
+          <input *ngIf="categoriaSel === NUEVA" type="text" id="nueva_categoria" [(ngModel)]="nuevaCategoria"
+            name="nueva_categoria" placeholder="DIGITE LA NUEVA CATEGORÍA" class="form-control mt-2" maxlength="50" required />
+          <div class="invalid-feedback">Seleccione o digite la categoría</div>
         </div>
         <div class="col-6 col-md-3 form-group">
           <label for="precio_compra" class="form-label">Precio compra</label>
-          <input type="number" id="precio_compra" [(ngModel)]="user.precio_compra" name="precio_compra"
-            class="form-control" min="0" step="0.01" required />
-          <div class="invalid-feedback">Digite el precio</div>
+          <input type="text" id="precio_compra" value="—" class="form-control" readonly />
+          <div class="form-text">Se toma de la última orden de compra recibida</div>
         </div>
         <div class="col-6 col-md-3 form-group">
           <label for="precio_venta" class="form-label">Precio venta</label>
           <input type="number" id="precio_venta" [(ngModel)]="user.precio_venta" name="precio_venta"
-            class="form-control" min="0" step="0.01" required />
-          <div class="invalid-feedback">Digite el precio</div>
+            class="form-control" min="0.01" step="0.01" placeholder="Opcional" />
+          <div class="form-text">Si se deja vacío, se fija al aprobar la primera orden de compra</div>
+          <div class="invalid-feedback">Digite un precio mayor que 0</div>
         </div>
         <div class="col-6 col-md-3 form-group">
           <label for="stock" class="form-label">Stock</label>
@@ -86,8 +91,8 @@
           <td>{{ User.nombre }}</td>
           <td>{{ User.marca }}</td>
           <td>{{ User.categoria }}</td>
-          <td>L {{ User.precio_compra | number: '1.2-2' }}</td>
-          <td>L {{ User.precio_venta | number: '1.2-2' }}</td>
+          <td>{{ User.precio_compra == null ? '—' : 'L ' + (User.precio_compra | number: '1.2-2') }}</td>
+          <td>{{ User.precio_venta == null ? '—' : 'L ' + (User.precio_venta | number: '1.2-2') }}</td>
           <td>
             {{ User.stock }}
             <span *ngIf="User.stock <= User.stock_limite" class="badge text-bg-warning ms-1">Bajo</span>

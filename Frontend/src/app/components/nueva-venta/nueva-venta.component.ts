@@ -52,7 +52,8 @@ export class NuevaVentaComponent implements OnInit {
   }
 
   getProductos() {
-    this.Data.getDropListProductos().subscribe((data: any) => {
+    this.Data.getDropListProductos().subscribe((todos: any) => {
+      const data = todos.filter((p: any) => p.precio_venta != null);
       this.Productolist = data;
       this.categorias = [...new Set<string>(data.map((p: any) => p.categoria))].sort();
       this.carrito.actualizarProductos(data);

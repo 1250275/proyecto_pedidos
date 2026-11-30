@@ -92,6 +92,10 @@ export interface detalle_orden_compra {
   cantidad: number | null;
   precio_compra: number | null;
   sub_total?: number | string;
+  precio_venta?: number | null;
+  costo_actual?: number | null;
+  venta_actual?: number | null;
+  precio_sugerido?: number | string;
 }
 
 export interface orden_compra {
@@ -101,9 +105,11 @@ export interface orden_compra {
   id_empleado?: number | null;
   nombre_empleado?: string;
   fecha_creacion?: string;
-  estado?: 'pendiente' | 'recibida' | 'anulada';
+  estado?: 'pendiente' | 'aprobada' | 'recibida' | 'anulada';
   total?: number | string;
   observaciones?: string | null;
+  fecha_aprobacion?: string | null;
+  nombre_empleado_aprueba?: string | null;
   fecha_recepcion?: string | null;
   id_empleado_recibe?: number | null;
   nombre_empleado_recibe?: string | null;

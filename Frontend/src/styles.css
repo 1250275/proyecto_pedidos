@@ -90,6 +90,11 @@ body {
   width: 1.15rem;
   height: 1.15rem;
   color: var(--color-principal);
+  flex-shrink: 0;
+}
+.aviso > span {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .form-label {

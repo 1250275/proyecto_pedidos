@@ -69,14 +69,15 @@ CREATE TABLE producto (
     nombre          VARCHAR(100)    NOT NULL,
     marca           VARCHAR(50)     NULL,
     categoria       VARCHAR(50)     NOT NULL,
-    precio_compra   DECIMAL(10,2)   NOT NULL,
-    precio_venta    DECIMAL(10,2)   NOT NULL,
+    precio_compra   DECIMAL(10,2)   NULL,                 -- costo de la última orden de compra recibida
+    precio_venta    DECIMAL(10,2)   NULL,                 -- se fija al aprobar la orden de compra
     stock           INT UNSIGNED    NOT NULL DEFAULT 0,
     stock_limite    INT UNSIGNED    NOT NULL DEFAULT 0,   -- stock mínimo de alerta
     descripcion     TEXT            NULL,
     CONSTRAINT pk_producto PRIMARY KEY (id_producto),
     CONSTRAINT chk_producto_precio_compra CHECK (precio_compra >= 0),
-    CONSTRAINT chk_producto_precio_venta  CHECK (precio_venta >= precio_compra)
+    CONSTRAINT chk_producto_precio_venta  CHECK (precio_venta >= precio_compra),
+    CONSTRAINT chk_producto_venta_positivo CHECK (precio_venta > 0)
 ) ENGINE = InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -221,16 +222,20 @@ CREATE TABLE usuarios (
 
 -- ---------------------------------------------------------------------
 -- 12. ORDEN_COMPRA   (Proveedor 1 ── N Orden de compra)
---     pendiente -> recibida (suma el stock) | pendiente/recibida -> anulada
+--     pendiente -> aprobada (el administrador revisa los precios de venta)
+--     aprobada -> recibida (suma el stock y aplica costo y precio de venta)
+--     pendiente/aprobada/recibida -> anulada
 -- ---------------------------------------------------------------------
 CREATE TABLE orden_compra (
     id_orden_compra     INT UNSIGNED    NOT NULL AUTO_INCREMENT,
     id_proveedor        INT UNSIGNED    NOT NULL,
     id_empleado         INT UNSIGNED    NOT NULL,   -- quien la registró
     fecha_creacion      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    estado              ENUM('pendiente','recibida','anulada') NOT NULL DEFAULT 'pendiente',
+    estado              ENUM('pendiente','aprobada','recibida','anulada') NOT NULL DEFAULT 'pendiente',
     total               DECIMAL(12,2)   NOT NULL DEFAULT 0.00,
     observaciones       VARCHAR(300)    NULL,
+    fecha_aprobacion    DATETIME        NULL,
+    id_empleado_aprueba INT UNSIGNED    NULL,
     fecha_recepcion     DATETIME        NULL,
     id_empleado_recibe  INT UNSIGNED    NULL,
     fecha_anulacion     DATETIME        NULL,
@@ -241,10 +246,14 @@ CREATE TABLE orden_compra (
         (estado = 'anulada') = (fecha_anulacion IS NOT NULL AND motivo_anulacion IS NOT NULL)
     ),
     CONSTRAINT chk_oc_recepcion CHECK (estado <> 'recibida' OR fecha_recepcion IS NOT NULL),
+    CONSTRAINT chk_oc_aprobacion CHECK (estado NOT IN ('aprobada','recibida') OR fecha_aprobacion IS NOT NULL),
     CONSTRAINT fk_oc_proveedor FOREIGN KEY (id_proveedor)
         REFERENCES proveedor (id_proveedor)
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_oc_empleado FOREIGN KEY (id_empleado)
+        REFERENCES empleado (id_empleado)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_oc_empleado_aprueba FOREIGN KEY (id_empleado_aprueba)
         REFERENCES empleado (id_empleado)
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_oc_empleado_recibe FOREIGN KEY (id_empleado_recibe)
@@ -261,10 +270,12 @@ CREATE TABLE detalle_orden_compra (
     cantidad            INT UNSIGNED    NOT NULL,
     precio_compra       DECIMAL(10,2)   NOT NULL,
     sub_total           DECIMAL(12,2)   NOT NULL,
+    precio_venta        DECIMAL(10,2)   NULL,   -- precio de venta aprobado; se aplica al recibir
     CONSTRAINT pk_detalle_orden_compra PRIMARY KEY (id_orden_compra, id_producto),
     CONSTRAINT chk_doc_cantidad CHECK (cantidad > 0),
     CONSTRAINT chk_doc_precio   CHECK (precio_compra >= 0),
     CONSTRAINT chk_doc_subtotal CHECK (sub_total >= 0),
+    CONSTRAINT chk_doc_precio_venta CHECK (precio_venta > 0 AND precio_venta >= precio_compra),
     CONSTRAINT fk_doc_orden FOREIGN KEY (id_orden_compra)
         REFERENCES orden_compra (id_orden_compra)
         ON UPDATE CASCADE ON DELETE RESTRICT,

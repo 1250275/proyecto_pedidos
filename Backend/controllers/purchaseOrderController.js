@@ -1,5 +1,6 @@
 const { HttpError, isPositiveInteger, runTransaction } = require('../utils/transaction');
 const ROLES = require('../constants/roles');
+const { MARGEN_MINIMO, precioSugerido } = require('../constants/pricing');
 
 const controller = {};
 
@@ -8,16 +9,19 @@ const MIN_REASON_LENGTH = 5;
 const selectOrders =
     "select o.*, pr.nombre as nombre_proveedor, " +
     "concat(e.nombre, ' ', e.apellidos) as nombre_empleado, " +
+    "concat(ea.nombre, ' ', ea.apellidos) as nombre_empleado_aprueba, " +
     "concat(er.nombre, ' ', er.apellidos) as nombre_empleado_recibe, " +
     "(select count(*) from detalle_orden_compra d where d.id_orden_compra = o.id_orden_compra) as productos, " +
     "(select coalesce(sum(d.cantidad), 0) from detalle_orden_compra d where d.id_orden_compra = o.id_orden_compra) as unidades " +
     "from orden_compra o " +
     "join proveedor pr on pr.id_proveedor = o.id_proveedor " +
     "join empleado e on e.id_empleado = o.id_empleado " +
+    "left join empleado ea on ea.id_empleado = o.id_empleado_aprueba " +
     "left join empleado er on er.id_empleado = o.id_empleado_recibe";
 
 const selectLines =
-    'select d.id_producto, p.nombre, p.marca, p.stock, d.cantidad, d.precio_compra, d.sub_total ' +
+    'select d.id_producto, p.nombre, p.marca, p.stock, d.cantidad, d.precio_compra, d.sub_total, d.precio_venta, ' +
+    'p.precio_compra as costo_actual, p.precio_venta as venta_actual ' +
     'from detalle_orden_compra d join producto p on p.id_producto = d.id_producto ' +
     'where d.id_orden_compra = ? order by p.nombre';
 
@@ -126,7 +130,7 @@ controller.edit = (req, res) => {
             const [orders] = await db.query(selectOrders + ' where o.id_orden_compra = ?', [id]);
             if (orders.length === 0) return res.status(404).json({ message: "Registro no encontrado" });
             const [lines] = await db.query(selectLines, [id]);
-            res.json({ ...orders[0], detalle: lines });
+            res.json({ ...orders[0], detalle: lines.map((l) => ({ ...l, precio_sugerido: precioSugerido(l.precio_compra).toFixed(2) })) });
         } catch (err) {
             res.status(500).json(err);
         }
@@ -157,20 +161,65 @@ controller.update = (req, res) => withBody(req, res, async (db, data) => {
     return { message: "Registro Actualizado", total };
 });
 
-// Recibir la mercadería: suma las cantidades al stock de cada producto
+// Aprobar una orden pendiente fijando el precio de venta de cada producto (se aplica al recibir).
+// Si no se envía el precio de un producto, se conserva el actual o, si no tiene o su margen queda bajo el mínimo, el sugerido.
+controller.approve = (req, res) => {
+    const { id } = req.params;
+    const precios = new Map();
+    for (const item of Array.isArray(req.body.precios) ? req.body.precios : []) {
+        const valor = Number(item?.precio_venta);
+        if (!isPositiveInteger(item?.id_producto) || !Number.isFinite(valor) || valor <= 0) {
+            return res.status(400).json({ message: "Cada precio debe tener id_producto y un precio_venta mayor que 0" });
+        }
+        precios.set(Number(item.id_producto), Math.round(valor * 100) / 100);
+    }
+
+    runTransaction(req, res, async (db) => {
+        const order = await lockOrder(db, id);
+        if (order.estado !== 'pendiente') throw new HttpError(400, `Solo se aprueban órdenes pendientes (esta está ${order.estado})`);
+        const [lines] = await db.query(
+            'select d.id_producto, d.precio_compra, p.nombre, p.precio_venta from detalle_orden_compra d ' +
+            'join producto p on p.id_producto = d.id_producto where d.id_orden_compra = ?',
+            [id]
+        );
+        const extra = [...precios.keys()].find((pid) => !lines.some((l) => l.id_producto === pid));
+        if (extra) throw new HttpError(400, `El producto ${extra} no está en esta orden`);
+
+        for (const line of lines) {
+            const costo = Number(line.precio_compra);
+            const actual = line.precio_venta === null ? null : Number(line.precio_venta);
+            const precio = precios.get(line.id_producto) ?? (actual !== null && actual >= costo * (1 + MARGEN_MINIMO) ? actual : precioSugerido(costo));
+            if (precio < costo) {
+                throw new HttpError(400, `El precio de venta de ${line.nombre} (L ${precio.toFixed(2)}) no puede ser menor que su costo (L ${costo.toFixed(2)})`);
+            }
+            await db.query('update detalle_orden_compra set precio_venta = ? where id_orden_compra = ? and id_producto = ?',
+                [precio.toFixed(2), id, line.id_producto]);
+        }
+        const id_empleado = await employeeOf(db, req.user.id_usuario);
+        await db.query(
+            "update orden_compra set estado = 'aprobada', fecha_aprobacion = now(), id_empleado_aprueba = ? where id_orden_compra = ?",
+            [id_empleado, id]
+        );
+        return { message: "Orden de compra aprobada", productos: lines.length };
+    });
+};
+
+// Recibir la mercadería: suma el stock y aplica el costo de esta orden y el precio de venta aprobado
 controller.receive = (req, res) => {
     const { id } = req.params;
     runTransaction(req, res, async (db) => {
         const order = await lockOrder(db, id);
-        if (order.estado !== 'pendiente') throw new HttpError(400, `La orden no está pendiente (está ${order.estado})`);
+        if (order.estado === 'pendiente') throw new HttpError(400, "La orden todavía no está aprobada por el administrador");
+        if (order.estado !== 'aprobada') throw new HttpError(400, `La orden no está por recibir (está ${order.estado})`);
         const id_empleado = await employeeOf(db, req.user.id_usuario);
         const [lines] = await db.query(
-            'select d.id_producto, d.cantidad from detalle_orden_compra d ' +
+            'select d.id_producto, d.cantidad, d.precio_compra, d.precio_venta from detalle_orden_compra d ' +
             'join producto p on p.id_producto = d.id_producto where d.id_orden_compra = ? order by d.id_producto for update',
             [id]
         );
         for (const line of lines) {
-            await db.query('update producto set stock = stock + ? where id_producto = ?', [line.cantidad, line.id_producto]);
+            await db.query('update producto set stock = stock + ?, precio_compra = ?, precio_venta = ? where id_producto = ?',
+                [line.cantidad, line.precio_compra, line.precio_venta, line.id_producto]);
         }
         await db.query(
             "update orden_compra set estado = 'recibida', fecha_recepcion = now(), id_empleado_recibe = ? where id_orden_compra = ?",
@@ -184,7 +233,7 @@ controller.receive = (req, res) => {
     });
 };
 
-// Anular una orden. Si ya se había recibido, retira del stock lo que ingresó (solo el administrador).
+// Anular una orden pendiente o aprobada. Si ya se había recibido, retira del stock lo que ingresó (solo el administrador).
 controller.void = (req, res) => {
     const { id } = req.params;
     const motivo = typeof req.body.motivo === 'string' ? req.body.motivo.trim() : '';
